@@ -7,9 +7,9 @@ Atelier 420-T83-OQ « Des données au tableau de bord », par Fabrice Tachago Po
 
 ---
 
-## Point d'entrée : `graphiques_explicatifs.html`
+## Point d'entrée : `Presentation.html`
 
-**Commencez par ouvrir [graphiques_explicatifs.html](graphiques_explicatifs.html)** (double-clic : la page s'ouvre dans le navigateur, sans installation). C'est la page qui répond à l'objectif : 16 graphiques, chacun accompagné de son constat chiffré. Les autres pages en sont des synthèses ou des prolongements.
+**Commencez par ouvrir [Presentation.html](Presentation.html)**  C'est la page qui répond à l'objectif : 4 diapositives pour présenter le travail fait. Elle contient un lien vers **[graphiques_explicatifs.html](graphiques_explicatifs.html)** qui contient 16 graphiques, chacun accompagné de son constat chiffré. Les autres pages en sont des synthèses ou des prolongements.
 
 ### 1. Lire d'abord l'en-tête
 
