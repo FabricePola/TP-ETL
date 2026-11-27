@@ -1,0 +1,629 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Collisions à Montréal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,400..800&display=swap">
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+<script>/* thème mémorisé appliqué avant l'affichage (évite un flash clair) */
+try { const t = localStorage.getItem('collisions-mtl-theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+<style>
+:root {
+  color-scheme: light;
+  --font: 'Archivo', 'Segoe UI', system-ui, sans-serif; --condensed: 75%; --radius: 8px;
+  --brand: #5B2ED8; --brand-strong: #4A22BF; --brand-blue: #1C91F0; --rule: #121534;
+  --page: #F6F6FB; --surface: #FFFFFF; --text: #121534; --text2: #4A4E68; --muted: #767A97;
+  --grid: #E4E5F0; --axis: #C9CBDD; --border: #E4E5F0; --neutral: #E9E9F2; --neutral2: #D9DAE7; --band: #EFEDFA;
+  --s1: #1C91F0; --s2: #5B2ED8; --s3: #A9ADC8;
+  --seq: #EEF6FE,#D2E8FC,#A6D1F9,#6FB6F5,#1C91F0,#1769D6,#1A4A9E,#121534;
+  --heat: rgba(28,145,240,0),#A6D1F9,#1C91F0,#1769D6,#1A3A7A;
+  --accent-bg: #EFEDFA; --good: #0F7B4F; --warn: #B36B00; --s1-soft: #E8F3FE;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+  color-scheme: dark;
+  --brand: #9B83F5; --brand-strong: #B7A6F8; --brand-blue: #1C91F0; --rule: #C5C8DD;
+  --page: #0F1330; --surface: #1A1F42; --text: #F4F4FA; --text2: #C5C8DD; --muted: #8C91B5;
+  --grid: #262C57; --axis: #3A4175; --border: #2C3260; --neutral: #252A52; --neutral2: #333A6B; --band: #232954;
+  --s1: #1C91F0; --s2: #7C5CF0; --s3: #4B5180;
+  --seq: #1C2248,#1A2C5F,#183C7E,#164F9F,#1563BF,#1777DB,#1C91F0,#4FA9F4;
+  --heat: rgba(28,145,240,0),#164F9F,#1777DB,#1C91F0,#4FA9F4;
+  --accent-bg: #221F55; --good: #3CCB7F; --warn: #FAB219; --s1-soft: #16284D;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --brand: #9B83F5; --brand-strong: #B7A6F8; --brand-blue: #1C91F0; --rule: #C5C8DD;
+  --page: #0F1330; --surface: #1A1F42; --text: #F4F4FA; --text2: #C5C8DD; --muted: #8C91B5;
+  --grid: #262C57; --axis: #3A4175; --border: #2C3260; --neutral: #252A52; --neutral2: #333A6B; --band: #232954;
+  --s1: #1C91F0; --s2: #7C5CF0; --s3: #4B5180;
+  --seq: #1C2248,#1A2C5F,#183C7E,#164F9F,#1563BF,#1777DB,#1C91F0,#4FA9F4;
+  --heat: rgba(28,145,240,0),#164F9F,#1777DB,#1C91F0,#4FA9F4;
+  --accent-bg: #221F55; --good: #3CCB7F; --warn: #FAB219; --s1-soft: #16284D;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--text);
+  font: 15px/1.5 Archivo, 'Segoe UI', system-ui, sans-serif; }
+main { max-width: 1240px; margin: 0 auto; padding: 32px 16px 64px; }
+.theme-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text2); font: inherit; font-size: 12.5px; font-weight: 600; line-height: 1;
+  padding: 7px 12px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
+.theme-btn:hover { color: var(--text); border-color: var(--axis); }
+.theme-btn.icone { width: 32px; height: 32px; padding: 0; font-size: 15px; }
+header { position: relative; }
+header .theme-btn { position: absolute; top: 0; right: 0; }
+header h1 { padding-right: 150px; font-size: 28px; line-height: 1.2; margin: 0 0 8px; letter-spacing: -0.01em; }
+header p { margin: 0; color: var(--text2); max-width: 820px; }
+.meta { font-size: 13px; color: var(--muted); margin-top: 10px; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 24px 0 8px; }
+.kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+.kpi .v { font-size: 26px; font-weight: 650; line-height: 1.15; }
+.kpi .l { font-size: 13px; color: var(--text2); margin-top: 4px; }
+.kpi .u { font-size: 12px; color: var(--muted); }
+.note { background: var(--accent-bg); border-radius: 10px; padding: 12px 16px; font-size: 13.5px; color: var(--text2); margin: 16px 0 0; }
+section { margin-top: 44px; }
+section > h2 { font-size: 22px; margin: 0 0 4px; }
+section > .lead { color: var(--text2); margin: 0 0 16px; max-width: 860px; }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.wide { grid-column: 1 / -1; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 18px 18px 12px; min-width: 0; }
+.card h3 { font-size: 16px; margin: 0 0 2px; line-height: 1.35; }
+.card .sub { font-size: 12.5px; color: var(--muted); margin: 0 0 8px; }
+.chart { width: 100%; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.constat { border-left: 3px solid var(--s2); padding: 4px 0 4px 12px; margin: 8px 0 6px; font-size: 14px; color: var(--text); }
+.constat b { font-weight: 600; }
+details { margin-top: 6px; font-size: 13px; color: var(--text2); }
+summary { cursor: pointer; color: var(--muted); }
+details table { border-collapse: collapse; width: 100%; margin-top: 8px; font-variant-numeric: tabular-nums; }
+details th, details td { text-align: right; padding: 4px 8px; border-bottom: 1px solid var(--grid); }
+details th:first-child, details td:first-child { text-align: left; }
+.tablewrap { max-height: 280px; overflow: auto; }
+.limites { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px 20px; }
+.limites li { margin: 6px 0; color: var(--text2); }
+@media (max-width: 900px) {
+  .grid, .pair { grid-template-columns: 1fr; }
+  header h1 { font-size: 23px; padding-right: 0; }
+  header .theme-btn { position: static; margin-bottom: 12px; }
+}
+
+/* ---------- Design system Pola IA (v2) : Archivo, titres condensés, filets fins, violet de marque */
+body { font-family: var(--font); font-kerning: normal; }
+h1, h2 { font-stretch: var(--condensed); font-weight: 800; letter-spacing: -0.01em; text-wrap: balance; }
+h3 { font-weight: 700; }
+:focus-visible { outline: 3px solid var(--brand); outline-offset: 3px; border-radius: 2px; }
+a.lien { color: var(--brand); font-weight: 700; border-bottom: 0; text-decoration: underline;
+  text-decoration-thickness: 1.5px; text-underline-offset: .3em; }
+a.lien:hover { color: var(--brand-strong); text-decoration-thickness: 2px; }
+.theme-btn { border: 1.5px solid var(--axis); border-radius: var(--radius); background: var(--surface); color: var(--text);
+  font-weight: 700; transition: border-color .15s ease; }
+.theme-btn:hover { border-color: var(--text); color: var(--text); }
+.marque { display: inline-flex; align-items: center; gap: 10px; color: var(--text);
+  font-stretch: var(--condensed); font-weight: 800; font-size: 22px; letter-spacing: .005em; }
+.marque svg { width: 32px; height: 32px; flex-shrink: 0; }
+.kpi, .card, .panel, .chiffre, .etape, .limites, .constat, .note, .resultat { border-radius: var(--radius); }
+.kpi .v, .chiffre .v, .entonnoir .e .v, .apres .v { font-stretch: var(--condensed); font-weight: 800;
+  font-variant-numeric: tabular-nums; letter-spacing: -0.005em; }
+
+header .marque { margin-bottom: 18px; }
+header h1 { font-size: 44px; line-height: 1.02; margin-bottom: 12px; }
+header p { font-size: 18px; }
+.kpi { border-top: 2px solid var(--rule); }
+.kpi .v { font-size: 36px; line-height: 1.05; }
+.note { box-shadow: inset 3px 0 0 var(--brand); border-radius: 0 var(--radius) var(--radius) 0; }
+section { margin-top: 56px; }
+section > h2 { font-size: 34px; line-height: 1.05; padding-top: 16px; border-top: 2px solid var(--rule); margin-bottom: 6px; }
+.card h3 { font-size: 17px; }
+.constat { border-left-color: var(--brand); }
+summary { font-weight: 600; }
+summary:hover { color: var(--brand); }
+@media (max-width: 900px) {
+  header h1 { font-size: 32px; }
+  section > h2 { font-size: 28px; }
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <button class="theme-btn" id="theme" type="button"></button>
+  <div class="marque"><svg viewBox="0 0 1024 1024" aria-hidden="true" focusable="false"><defs><linearGradient id="logo-pola" x1="279" y1="278" x2="745" y2="745" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#5B2ED8"/><stop offset=".6" stop-color="#2F6BEA"/><stop offset="1" stop-color="#1C91F0"/></linearGradient></defs><path d="M574.5 157.5A360 360 0 1 0 866.5 449.5" fill="none" style="stroke:var(--brand)" stroke-width="67" stroke-linecap="round"/><circle cx="767" cy="256" r="67" fill="#1C91F0"/><path d="M512 279L539.6 445.5L618.1 405.9L578.5 484.4L745 512L578.5 539.6L618.1 618.1L539.6 578.5L512 745L484.4 578.5L405.9 618.1L445.5 539.6L279 512L445.5 484.4L405.9 405.9L484.4 445.5Z" fill="url(#logo-pola)"/><path d="M512 512L512 279L539.6 445.5ZM512 512L618.1 405.9L578.5 484.4ZM512 512L745 512L578.5 539.6ZM512 512L618.1 618.1L539.6 578.5ZM512 512L512 745L484.4 578.5ZM512 512L405.9 618.1L445.5 539.6ZM512 512L279 512L445.5 484.4ZM512 512L405.9 405.9L484.4 445.5Z" fill="#121534" fill-opacity="0.35"/></svg><span>Pola IA</span></div>
+  <h1>Collisions routières à Montréal : où et dans quelles circonstances&nbsp;?</h1>
+  <p>Quels lieux, quels moments et quelles conditions sont associés à davantage de collisions, et aux collisions les plus graves&nbsp;?</p>
+  <div class="meta" id="meta"></div>
+</header>
+
+<div class="kpis" id="kpis"></div>
+<div class="note"><b>Comment lire :</b> le <b>nombre</b> de collisions dit où et quand il y en a le plus. Le <b>taux de gravité</b> est la part des collisions avec au moins un décès ou un blessé grave (en ‰, soit pour 1 000 collisions). Il dit où une collision a le plus de chances d'être grave. Les deux ne vont pas toujours ensemble.</div>
+
+<section>
+  <h2>1. Où&nbsp;?</h2>
+  <p class="lead">Arrondissements, rues, intersections et types de voie.</p>
+  <div class="grid">
+    <div class="card">
+      <h3>Le centre et les quartiers traversés par les grandes artères sont les plus denses</h3>
+      <p class="sub" id="sub-carte"></p>
+      <div class="chart" id="c-carte" style="height:440px"></div>
+      <p class="constat" id="k-carte"></p>
+      <details data-table="carte"><summary>Voir les données</summary></details>
+    </div>
+    <div class="card">
+      <h3>Collisions mortelles ou graves par arrondissement</h3>
+      <p class="sub" id="sub-arrkg"></p>
+      <div class="chart" id="c-arrkg" style="height:440px"></div>
+      <p class="constat" id="k-arr_kg"></p>
+      <details data-table="arrkg"><summary>Voir les données</summary></details>
+    </div>
+    <div class="card wide">
+      <h3>Les points chauds suivent les grands axes</h3>
+      <p class="sub" id="sub-chaleur"></p>
+      <div class="chart" id="c-chaleur" style="height:560px"></div>
+      <p class="constat" id="k-chaleur"></p>
+    </div>
+    <div class="card">
+      <h3>Les 15 intersections les plus touchées</h3>
+      <p class="sub" id="sub-inter"></p>
+      <div class="chart" id="c-inter" style="height:500px"></div>
+      <p class="constat" id="k-intersections"></p>
+      <details data-table="inter"><summary>Voir les données</summary></details>
+    </div>
+    <div class="card">
+      <h3>Les 15 rues les plus touchées</h3>
+      <p class="sub" id="sub-rues"></p>
+      <div class="chart" id="c-rues" style="height:500px"></div>
+      <p class="constat" id="k-rues"></p>
+      <details data-table="rues"><summary>Voir les données</summary></details>
+    </div>
+    <div class="card wide">
+      <h3>Artères et intersections : une part des collisions graves plus forte que leur part des collisions</h3>
+      <p class="sub">Part de chaque type de lieu dans l'ensemble des collisions et dans les collisions mortelles ou graves (%), 2012-2021</p>
+      <div class="pair">
+        <div class="chart" id="c-route" style="height:330px"></div>
+        <div class="chart" id="c-loc" style="height:330px"></div>
+      </div>
+      <p class="constat" id="k-route"></p>
+      <details data-table="route"><summary>Voir les données</summary></details>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>2. Quand&nbsp;?</h2>
+  <p class="lead">Heure, jour, saison et évolution sur dix ans.</p>
+  <div class="grid">
+    <div class="card wide">
+      <h3>Les collisions culminent en semaine à l'heure de pointe de l'après-midi</h3>
+      <p class="sub" id="sub-jh"></p>
+      <div class="chart" id="c-jh" style="height:330px"></div>
+      <p class="constat" id="k-jour_heure"></p>
+      <details data-table="jh"><summary>Voir les données</summary></details>
+    </div>
+    <div class="card">
+      <h3>La nuit, moins de collisions, mais plus graves</h3>
+      <p class="sub" id="sub-heure"></p>
+      <div class="chart" id="c-heure" style="height:320px"></div>
+      <p class="constat" id="k-heure"></p>
+      <details data-table="heure"><summary>Voir les données</summary></details>
+    </div>
+    <div class="card">
+      <h3>Cyclistes l'été, piétons l'automne</h3>
+      <p class="sub">Nombre moyen de collisions par mois et par an, selon l'usager heurté, 2012-2021</p>
+      <div class="chart" id="c-mois" style="height:320px"></div>
+      <p class="constat" id="k-mois"></p>
+      <details data-table="mois"><summary>Voir les données</summary></details>
+    </div>
+    <div class="card wide">
+      <h3>Dix ans de collisions : une forte baisse en 2014, puis la pandémie en 2020</h3>
+      <p class="sub">Nombre de collisions par année et par gravité, Ville de Montréal</p>
+      <div class="chart" id="c-annee" style="height:340px"></div>
+      <p class="constat" id="k-annee"></p>
+      <details data-table="annee"><summary>Voir les données</summary></details>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>3. Dans quelles circonstances&nbsp;?</h2>
+  <p class="lead">Usagers en cause, éclairage, état de la chaussée et vitesse autorisée.</p>
+  <div class="grid">
+    <div class="card wide">
+      <h3>Piétons et cyclistes : peu de collisions, mais la majorité des collisions graves</h3>
+      <p class="sub">Part de chaque genre de collision dans l'ensemble des collisions et dans les collisions mortelles ou graves (%), 2012-2021</p>
+      <div class="chart" id="c-usagers" style="height:340px"></div>
+      <p class="constat" id="k-usagers"></p>
+      <details data-table="usagers"><summary>Voir les données</summary></details>
+    </div>
+    <div class="card">
+      <h3>L'obscurité aggrave les collisions</h3>
+      <p class="sub">Collisions mortelles ou graves pour 1 000 collisions, selon l'éclairement</p>
+      <div class="chart" id="c-ecl" style="height:320px"></div>
+      <p class="constat" id="k-eclairement"></p>
+      <details data-table="ecl"><summary>Voir les données</summary></details>
+    </div>
+    <div class="card">
+      <h3>Vitesse autorisée et gravité</h3>
+      <p class="sub" id="sub-vit"></p>
+      <div class="chart" id="c-vit" style="height:320px"></div>
+      <p class="constat" id="k-vitesse"></p>
+      <details data-table="vit"><summary>Voir les données</summary></details>
+    </div>
+    <div class="card wide">
+      <h3>Sur la neige, les collisions sont moins souvent graves ; la chaussée mouillée est la plus défavorable</h3>
+      <p class="sub">État de la chaussée : nombre de collisions (à gauche) et part des collisions avec victimes (à droite), 2012-2021</p>
+      <div class="pair">
+        <div class="chart" id="c-surf-n" style="height:300px"></div>
+        <div class="chart" id="c-surf-v" style="height:300px"></div>
+      </div>
+      <p class="constat" id="k-surface"></p>
+      <details data-table="surface"><summary>Voir les données</summary></details>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>Limites à garder en tête</h2>
+  <div class="limites"><ul id="limites"></ul></div>
+</section>
+</main>
+
+<script>
+const D = /*__DONNEES__*/null;
+const nf = new Intl.NumberFormat('fr-CA');
+const nf1 = new Intl.NumberFormat('fr-CA', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const $ = id => document.getElementById(id);
+
+// ---------- texte de la page
+$('meta').textContent = `Source : rapports de collision SAAQ géolocalisés par la Ville de Montréal (SPVM), MUN.csv (MAMH), limites administratives de l'agglomération. Périmètre : Ville de Montréal, ${D.periode}, ${nf.format(D.kpi.collisions)} collisions déclarées.`;
+const K = D.kpi;
+$('kpis').innerHTML = [
+  [nf.format(K.collisions), 'collisions', D.periode],
+  [nf.format(Math.round(K.par_an)), 'collisions par an', 'moyenne'],
+  [nf1.format(K.par_1000_hab), 'collisions / 1 000 hab. / an', `pop. ${nf.format(D.population)}`],
+  [nf.format(K.victimes), 'victimes', 'décès et blessés'],
+  [nf.format(K.deces), 'décès', 'dans les 30 jours'],
+  [nf.format(K.kg), 'collisions mortelles ou graves', D.periode],
+  [Math.round(K.part_intersection * 100) + ' %', 'des collisions en intersection', 'à moins de 5 m'],
+].map(([v, l, u]) => `<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div><div class="u">${u}</div></div>`).join('');
+for (const [k, v] of Object.entries(D.constats)) { const el = $('k-' + k); if (el) el.textContent = v; }
+$('sub-carte').textContent = `Collisions par km² et par an, 19 arrondissements, ${D.periode} (${nf.format(D.n_arr)} collisions). En gris : villes liées, hors périmètre`;
+$('sub-arrkg').textContent = `Nombre de collisions avec au moins un décès ou un blessé grave, ${D.periode}`;
+$('sub-chaleur').textContent = `Densité des collisions sur une grille de ~150 m, ${D.periode} (${nf.format(D.n_carte)} collisions à localisation fiable). Molette : zoom.`;
+$('sub-inter').textContent = `Nombre de collisions à l'intersection, selon la présence de victimes, ${D.periode}`;
+$('sub-rues').textContent = `Nombre de collisions par rue (toutes sections confondues), selon la présence de victimes, ${D.periode}`;
+$('sub-jh').textContent = `Nombre de collisions par jour de la semaine et par heure, ${D.periode} (${nf.format(D.n_heure)} collisions dont l'heure est connue)`;
+$('sub-heure').textContent = `Collisions mortelles ou graves pour 1 000 collisions, selon l'heure ; nuit (22 h-6 h) en fond grisé`;
+$('sub-vit').textContent = `Collisions mortelles ou graves pour 1 000 collisions, selon la limite de vitesse (${nf.format(D.n_vitesse)} collisions où elle est connue)`;
+$('limites').innerHTML = [
+  `Les nombres reflètent aussi l'<b>exposition</b> : une rue longue ou très passante cumule plus de collisions. Le jeu de données ne contient ni débits de circulation ni longueur des rues, ni population par arrondissement.`,
+  `La densité par arrondissement est rapportée à la <b>superficie</b> (km²) calculée sur le GeoJSON, plans d'eau compris (429,9 km², proche des 431,5 km² de MUN.csv). Les arrondissements riverains sont donc un peu sous-estimés. Ce n'est pas un risque individuel.`,
+  `${nf.format(D.kpi.collisions - D.n_carte)} collisions sont exclues de la carte de chaleur : localisation imprécise (centroïde du poste de quartier) ou point situé dans une ville liée, en bordure de la ville.`,
+  `Les collisions sous le seuil de rapportage (2 000 $) baissent de moitié en 2014, sans cause documentée : les comparaisons avant et après 2014 sont à faire avec prudence. Les taux de gravité sont calculés sur l'ensemble des collisions.`,
+  `Une association n'est pas une cause : les rues à 50 km/h sont surtout des artères, où passent aussi plus de piétons et de véhicules.`,
+  `Les noms de rue ont été harmonisés automatiquement : une même rue peut encore apparaître sous deux graphies rares.`,
+].map(t => `<li>${t}</li>`).join('');
+
+// ---------- jeton de couleur -> valeurs ECharts
+function tokens() {
+  const s = getComputedStyle(document.documentElement);
+  const v = n => s.getPropertyValue(n).trim();
+  return { page: v('--page'), surface: v('--surface'), text: v('--text'), text2: v('--text2'), muted: v('--muted'),
+    grid: v('--grid'), axis: v('--axis'), border: v('--border'), neutral: v('--neutral'), neutral2: v('--neutral2'),
+    s1: v('--s1'), s2: v('--s2'), s3: v('--s3'),
+    seq: v('--seq').split(',').map(x => x.trim()), heat: v('--heat').split(/,(?![^(]*\))/).map(x => x.trim()) };
+}
+const FONT = "Archivo, 'Segoe UI', system-ui, sans-serif";
+function base(t, extra = {}) {
+  return Object.assign({
+    textStyle: { fontFamily: FONT, color: t.text2 },
+    animationDuration: 400,
+    tooltip: { backgroundColor: t.surface, borderColor: t.border, borderWidth: 1, textStyle: { color: t.text, fontSize: 12, fontFamily: FONT },
+      extraCssText: 'box-shadow:0 4px 16px rgba(18,21,52,.14);border-radius:8px;' },
+    legend: { top: 0, left: 0, icon: 'roundRect', itemWidth: 12, itemHeight: 12, textStyle: { color: t.text2, fontSize: 12 } },
+  }, extra);
+}
+const valAxis = (t, o = {}) => Object.assign({ type: 'value', axisLine: { show: false }, axisTick: { show: false },
+  splitLine: { lineStyle: { color: t.grid } }, axisLabel: { color: t.muted, fontSize: 11, formatter: v => nf.format(v) } }, o);
+const catAxis = (t, data, o = {}) => Object.assign({ type: 'category', data, axisLine: { lineStyle: { color: t.axis } },
+  axisTick: { show: false }, axisLabel: { color: t.text2, fontSize: 11.5 } }, o);
+const ttRow = (color, label, value) =>
+  `<div style="display:flex;justify-content:space-between;gap:16px"><span><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${color};margin-right:6px"></span>${label}</span><b>${value}</b></div>`;
+const barItem = (t, horizontal, end = true) => ({ borderRadius: end ? (horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0]) : 0, borderColor: t.surface, borderWidth: 1 });
+
+// ---------- définitions des graphiques
+const charts = {};
+const defs = {};
+const MAP = 'montreal';
+echarts.registerMap(MAP, D.geo);
+const villes = new Set(D.villes_liees);
+
+defs['c-carte'] = t => {
+  const max = Math.max(...D.arrondissements.map(a => a.densite));
+  const top = new Set(D.arrondissements.slice(0, 3).map(a => a.nom));
+  return base(t, {
+    tooltip: Object.assign(base(t).tooltip, { formatter: p => {
+      if (!p.data || p.data.ville) return `<b>${p.name}</b><br>Ville liée, hors périmètre`;
+      const a = p.data.a;
+      return `<b>${a.nom}</b>` + ttRow(t.s1, 'Collisions / km² / an', nf1.format(a.densite)) + ttRow(t.s1, 'Collisions', nf.format(a.n))
+        + ttRow(t.s2, 'Mortelles ou graves', nf.format(a.kg)) + ttRow(t.muted, 'Superficie', nf1.format(a.km2) + ' km²');
+    } }),
+    visualMap: { type: 'continuous', min: 0, max: Math.ceil(max / 10) * 10, inRange: { color: t.seq.slice(1) }, calculable: false,
+      orient: 'horizontal', left: 0, bottom: 0, itemWidth: 10, itemHeight: 160, text: ['', 'collisions / km² / an   0'],
+      textStyle: { color: t.muted, fontSize: 11 }, seriesIndex: 0 },
+    series: [{ type: 'map', map: MAP, aspectScale: 0.72, roam: false, top: 6, bottom: 40, selectedMode: false, showLegendSymbol: false,
+      itemStyle: { areaColor: t.neutral, borderColor: t.surface, borderWidth: 0.8 },
+      emphasis: { itemStyle: { areaColor: t.s2 }, label: { show: true, color: '#ffffff', fontSize: 11 } },
+      label: { show: false },
+      data: [
+        ...D.arrondissements.map(a => ({ name: a.nom, value: a.densite, a,
+          label: top.has(a.nom) ? { show: true, color: '#ffffff', fontSize: 10.5, fontWeight: 600, textBorderColor: 'rgba(0,0,0,.35)', textBorderWidth: 2 } : undefined })),
+        ...D.villes_liees.map(n => ({ name: n, value: null, ville: true, itemStyle: { areaColor: t.neutral }, emphasis: { itemStyle: { areaColor: t.neutral2 } } })),
+      ] }],
+  });
+};
+
+defs['c-arrkg'] = t => {
+  const a = [...D.arrondissements].sort((x, y) => y.kg - x.kg);
+  return base(t, {
+    grid: { left: 8, right: 36, top: 8, bottom: 8, containLabel: true },
+    tooltip: Object.assign(base(t).tooltip, { trigger: 'item', formatter: p => { const r = a[p.dataIndex];
+      return `<b>${r.nom}</b>` + ttRow(t.s2, 'Mortelles ou graves', nf.format(r.kg)) + ttRow(t.s1, 'Toutes collisions', nf.format(r.n))
+        + ttRow(t.muted, 'Taux de gravité', nf1.format(r.taux_kg * 10) + ' ‰'); } }),
+    xAxis: valAxis(t),
+    yAxis: catAxis(t, a.map(r => r.nom), { inverse: true, axisLabel: { color: t.text2, fontSize: 11, width: 190, overflow: 'truncate' } }),
+    series: [{ type: 'bar', data: a.map(r => r.kg), barWidth: '62%', itemStyle: Object.assign(barItem(t, true), { color: t.s2 }),
+      label: { show: true, position: 'right', color: t.text2, fontSize: 11 } }],
+  });
+};
+
+defs['c-chaleur'] = t => {
+  const vals = D.chaleur.map(c => c[2]).sort((a, b) => a - b);
+  const vmax = vals[Math.floor(vals.length * 0.995)];
+  return base(t, {
+    tooltip: Object.assign(base(t).tooltip, { trigger: 'item', formatter: p => p.seriesType === 'scatter'
+      ? `<b>${p.dataIndex + 1}. ${p.data.r.nom}</b>` + ttRow(t.s1, 'Collisions', nf.format(p.data.r.n)) + ttRow(t.s2, 'Avec victimes', nf.format(p.data.r.vict))
+      : '' }),
+    geo: { map: MAP, aspectScale: 0.72, roam: true, top: 10, bottom: 40, silent: true, scaleLimit: { min: 1, max: 12 },
+      itemStyle: { areaColor: t.neutral, borderColor: t.surface, borderWidth: 0.8 } },
+    visualMap: { type: 'continuous', min: 0, max: vmax, inRange: { color: t.heat }, calculable: false, seriesIndex: 0,
+      orient: 'horizontal', left: 0, bottom: 0, itemWidth: 10, itemHeight: 160, text: [`${vmax}+`, 'collisions par cellule   0'],
+      textStyle: { color: t.muted, fontSize: 11 } },
+    series: [
+      { type: 'heatmap', coordinateSystem: 'geo', data: D.chaleur, pointSize: 4, blurSize: 6, silent: true },
+      { type: 'scatter', coordinateSystem: 'geo', symbolSize: 13, z: 5,
+        data: D.intersections.map((r, i) => ({ value: [r.lon, r.lat, r.n], r })),
+        itemStyle: { color: 'rgba(0,0,0,0)', borderColor: t.s2, borderWidth: 2 },
+        label: { show: true, formatter: p => p.dataIndex < 5 ? p.dataIndex + 1 : '', position: 'right', color: t.text, fontSize: 11, fontWeight: 600,
+          textBorderColor: t.surface, textBorderWidth: 3 },
+        emphasis: { scale: 1.4 } },
+    ],
+  });
+};
+
+function stacked(rows, labelWidth) {
+  return t => base(t, {
+    grid: { left: 8, right: 44, top: 30, bottom: 8, containLabel: true },
+    legend: Object.assign(base(t).legend, { data: ['Avec victimes', 'Sans victime'] }),
+    tooltip: Object.assign(base(t).tooltip, { trigger: 'axis', axisPointer: { type: 'shadow', shadowStyle: { color: t.grid, opacity: .5 } },
+      formatter: ps => { const r = rows[ps[0].dataIndex];
+        return `<b>${r.nom}</b>` + ttRow(t.s1, 'Collisions', nf.format(r.n)) + ttRow(t.s2, 'Avec victimes', nf.format(r.vict) + ` (${Math.round(r.vict / r.n * 100)} %)`)
+          + ttRow(t.muted, 'Mortelles ou graves', nf.format(r.kg)); } }),
+    xAxis: valAxis(t),
+    yAxis: catAxis(t, rows.map(r => r.nom), { inverse: true, axisLabel: { color: t.text2, fontSize: 11, width: labelWidth, overflow: 'truncate' } }),
+    series: [
+      { name: 'Avec victimes', type: 'bar', stack: 'a', barWidth: '62%', data: rows.map(r => r.vict), itemStyle: Object.assign(barItem(t, true, false), { color: t.s2 }) },
+      { name: 'Sans victime', type: 'bar', stack: 'a', data: rows.map(r => r.n - r.vict), itemStyle: Object.assign(barItem(t, true), { color: t.s1 }),
+        label: { show: true, position: 'right', color: t.text2, fontSize: 11, formatter: p => nf.format(rows[p.dataIndex].n) } },
+    ],
+  });
+}
+defs['c-inter'] = stacked(D.intersections, 210);
+defs['c-rues'] = stacked(D.rues, 150);
+
+function partsChart(rows, titre) {
+  // écran étroit (< 560 px) : barres horizontales pour garder les libellés lisibles
+  return (t, w) => {
+    const h = w < 560, top0 = titre ? 24 : 0;
+    const lab = (bold) => ({ show: true, position: h ? 'right' : 'top', color: bold ? t.text : t.text2, fontSize: 11,
+      fontWeight: bold ? 600 : 'normal', formatter: p => Math.round(p.value) + ' %' });
+    const cat = catAxis(t, rows.map(r => h ? r.nom.replace(/\n/g, ' ') : r.nom), h
+      ? { inverse: true, axisLabel: { color: t.text2, fontSize: 11, width: 110, overflow: 'break' } }
+      : { axisLabel: { color: t.text2, fontSize: 11, interval: 0, width: 92, overflow: 'break' } });
+    const val = valAxis(t, { axisLabel: { color: t.muted, fontSize: 11, formatter: '{value} %' } });
+    return base(t, {
+      title: { text: titre, left: 'center', top: 0, textStyle: { fontSize: 13, fontWeight: 600, color: t.text } },
+      grid: { left: 8, right: h ? 36 : 8, top: top0 + (h ? 52 : 32), bottom: 8, containLabel: true },
+      legend: Object.assign(base(t).legend, { top: top0, left: h ? 0 : 'center', orient: h ? 'vertical' : 'horizontal',
+        data: ['Part des collisions', 'Part des collisions mortelles ou graves'] }),
+      tooltip: Object.assign(base(t).tooltip, { trigger: 'axis', axisPointer: { type: 'shadow', shadowStyle: { color: t.grid, opacity: .5 } },
+        formatter: ps => { const r = rows[ps[0].dataIndex];
+          return `<b>${r.nom.replace(/\n/g, ' ')}</b>` + ttRow(t.s1, 'Part des collisions', nf1.format(r.part_n) + ' %') + ttRow(t.s2, 'Part des mortelles ou graves', nf1.format(r.part_kg) + ' %')
+            + ttRow(t.muted, 'Collisions', nf.format(r.n)) + ttRow(t.muted, 'Taux de gravité', nf1.format(r.taux_kg * 10) + ' ‰'); } }),
+      xAxis: h ? val : cat,
+      yAxis: h ? cat : val,
+      series: [
+        { name: 'Part des collisions', type: 'bar', data: rows.map(r => r.part_n), barGap: '8%', barWidth: h ? '34%' : '30%',
+          itemStyle: Object.assign(barItem(t, h), { color: t.s1 }), label: lab(false) },
+        { name: 'Part des collisions mortelles ou graves', type: 'bar', data: rows.map(r => r.part_kg), barWidth: h ? '34%' : '30%',
+          itemStyle: Object.assign(barItem(t, h), { color: t.s2 }), label: lab(true) },
+      ],
+    });
+  };
+}
+defs['c-route'] = partsChart(D.routes, 'Type de voie');
+defs['c-loc'] = partsChart(D.localisation.map(r => Object.assign({}, r, { nom: r.nom.replace(" (", "\n(") })), 'Position par rapport à l\'intersection');
+defs['c-usagers'] = partsChart(D.usagers.map(r => Object.assign({}, r, { nom: { 'Véhicule routier': 'Entre véhicules', 'Objet fixe': 'Contre un objet fixe', 'Piéton': 'Avec un piéton', 'Cycliste': 'Avec un cycliste', 'Sans collision': 'Sans collision (sortie de route…)' }[r.nom] || r.nom })), '');
+
+defs['c-jh'] = t => base(t, {
+  grid: { left: 8, right: 8, top: 8, bottom: 52, containLabel: true },
+  tooltip: Object.assign(base(t).tooltip, { formatter: p => `<b>${D.jours[p.value[1]]}, ${p.value[0]} h</b>` + ttRow(t.s1, 'Collisions', nf.format(p.value[2])) }),
+  xAxis: catAxis(t, [...Array(24).keys()].map(h => h + ' h'), { splitArea: { show: false }, axisLine: { show: false } }),
+  yAxis: catAxis(t, D.jours, { inverse: true, axisLine: { show: false } }),
+  visualMap: { min: 0, max: D.jour_heure_max, inRange: { color: t.seq }, orient: 'horizontal', left: 'center', bottom: 0,
+    itemWidth: 10, itemHeight: 200, calculable: false, text: [nf.format(D.jour_heure_max), 'collisions   0'], textStyle: { color: t.muted, fontSize: 11 } },
+  series: [{ type: 'heatmap', data: D.jour_heure, itemStyle: { borderColor: t.surface, borderWidth: 2, borderRadius: 3 },
+    emphasis: { itemStyle: { borderColor: t.text, borderWidth: 1 } } }],
+});
+
+defs['c-heure'] = t => {
+  const r = D.par_heure;
+  return base(t, {
+    grid: { left: 8, right: 16, top: 12, bottom: 8, containLabel: true },
+    tooltip: Object.assign(base(t).tooltip, { trigger: 'axis', axisPointer: { type: 'line', lineStyle: { color: t.axis } },
+      formatter: ps => { const x = r[ps[0].dataIndex];
+        return `<b>${x.h} h - ${x.h} h 59</b>` + ttRow(t.s2, 'Mortelles ou graves', nf1.format(x.taux) + ' ‰') + ttRow(t.muted, 'Collisions', nf.format(x.n)); } }),
+    xAxis: catAxis(t, r.map(x => x.h + ' h'), { boundaryGap: false, axisLabel: { color: t.muted, fontSize: 11, interval: 2 } }),
+    yAxis: valAxis(t, { axisLabel: { color: t.muted, fontSize: 11, formatter: '{value} ‰' } }),
+    series: [{ type: 'line', data: r.map(x => x.taux), smooth: 0.25, symbol: 'circle', symbolSize: 8, showSymbol: false,
+      lineStyle: { width: 2, color: t.s2 }, itemStyle: { color: t.s2, borderColor: t.surface, borderWidth: 2 },
+      areaStyle: { color: t.s2, opacity: 0.08 },
+      markArea: { silent: true, itemStyle: { color: t.grid, opacity: 0.55 },
+        data: [[{ xAxis: '0 h' }, { xAxis: '5 h' }], [{ xAxis: '22 h' }, { xAxis: '23 h' }]] } }],
+  });
+};
+
+defs['c-mois'] = t => {
+  const M = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+  const end = (name, color) => ({ show: true, position: 'right', color: t.text2, fontSize: 11, formatter: p => p.dataIndex === 11 ? name : '' });
+  return base(t, {
+    grid: { left: 8, right: 70, top: 30, bottom: 8, containLabel: true },
+    legend: Object.assign(base(t).legend, { data: ['Piéton', 'Cycliste'] }),
+    tooltip: Object.assign(base(t).tooltip, { trigger: 'axis', axisPointer: { type: 'line', lineStyle: { color: t.axis } },
+      formatter: ps => `<b>${M[ps[0].dataIndex]}</b>` + ps.map(p => ttRow(p.color, p.seriesName, nf.format(Math.round(p.value)) + ' / an')).join('') }),
+    xAxis: catAxis(t, M, { boundaryGap: false, axisLabel: { color: t.muted, fontSize: 11 } }),
+    yAxis: valAxis(t),
+    series: [
+      { name: 'Piéton', type: 'line', data: D.mois.map(m => m.pieton), symbol: 'circle', symbolSize: 8, showSymbol: false, smooth: 0.25,
+        lineStyle: { width: 2, color: t.s1 }, itemStyle: { color: t.s1, borderColor: t.surface, borderWidth: 2 },
+        endLabel: { show: true, color: t.text2, fontSize: 11, formatter: 'Piétons' } },
+      { name: 'Cycliste', type: 'line', data: D.mois.map(m => m.cycliste), symbol: 'circle', symbolSize: 8, showSymbol: false, smooth: 0.25,
+        lineStyle: { width: 2, color: t.s2 }, itemStyle: { color: t.s2, borderColor: t.surface, borderWidth: 2 },
+        endLabel: { show: true, color: t.text2, fontSize: 11, formatter: 'Cyclistes' } },
+    ],
+  });
+};
+
+defs['c-annee'] = t => {
+  const S = [['seuil', 'Dommages sous le seuil de rapportage', t.s3], ['materiels', 'Dommages matériels seulement', t.s1], ['victimes', 'Avec victimes', t.s2]];
+  return base(t, {
+    grid: { left: 8, right: 8, top: 34, bottom: 8, containLabel: true },
+    legend: Object.assign(base(t).legend, { data: S.map(s => s[1]) }),
+    tooltip: Object.assign(base(t).tooltip, { trigger: 'axis', axisPointer: { type: 'shadow', shadowStyle: { color: t.grid, opacity: .5 } },
+      formatter: ps => { const r = D.annee[ps[0].dataIndex]; const tot = r.seuil + r.materiels + r.victimes;
+        return `<b>${r.an}</b>` + [...S].reverse().map(s => ttRow(s[2], s[1], nf.format(r[s[0]]))).join('') + ttRow(t.muted, 'Total', nf.format(tot)); } }),
+    xAxis: catAxis(t, D.annee.map(r => String(r.an))),
+    yAxis: valAxis(t),
+    series: S.map((s, i) => ({ name: s[1], type: 'bar', stack: 'a', barWidth: '56%', data: D.annee.map(r => r[s[0]]),
+      itemStyle: Object.assign(barItem(t, false, i === 2), { color: s[2] }),
+      label: i === 2 ? { show: true, position: 'top', color: t.text2, fontSize: 11, formatter: p => { const r = D.annee[p.dataIndex]; return nf.format(r.seuil + r.materiels + r.victimes); } } : undefined })),
+  });
+};
+
+function tauxChart(rows, subLabel) {
+  return t => base(t, {
+    grid: { left: 8, right: 8, top: 24, bottom: 8, containLabel: true },
+    tooltip: Object.assign(base(t).tooltip, { trigger: 'item', formatter: p => { const r = rows[p.dataIndex];
+      return `<b>${r.nom}</b>` + ttRow(t.s2, 'Mortelles ou graves', nf1.format(r.taux_kg) + ' ‰') + ttRow(t.muted, 'Collisions', nf.format(r.n))
+        + ttRow(t.muted, 'Dont mortelles ou graves', nf.format(r.kg)); } }),
+    xAxis: catAxis(t, rows.map(r => `${r.nom}\n(n = ${nf.format(r.n)})`), { axisLabel: { color: t.text2, fontSize: 11, interval: 0, lineHeight: 15 } }),
+    yAxis: valAxis(t, { axisLabel: { color: t.muted, fontSize: 11, formatter: '{value} ‰' } }),
+    series: [{ type: 'bar', data: rows.map(r => r.taux_kg), barWidth: '48%', itemStyle: Object.assign(barItem(t, false), { color: t.s2 }),
+      label: { show: true, position: 'top', color: t.text, fontSize: 11.5, fontWeight: 600, formatter: p => nf1.format(p.value) + ' ‰' } }],
+  });
+}
+defs['c-ecl'] = tauxChart(D.eclairement.map(r => Object.assign({}, r, { nom: r.nom.replace(', ', '\n').replace(' et ', ' et\n') })));
+defs['c-vit'] = tauxChart(D.vitesse);
+
+defs['c-surf-n'] = t => {
+  const r = D.surface;
+  return base(t, {
+    title: { text: 'Nombre de collisions', left: 0, top: 0, textStyle: { fontSize: 13, fontWeight: 600, color: t.text } },
+    grid: { left: 8, right: 56, top: 30, bottom: 8, containLabel: true },
+    tooltip: Object.assign(base(t).tooltip, { trigger: 'item', formatter: p => `<b>${r[p.dataIndex].nom}</b>` + ttRow(t.s1, 'Collisions', nf.format(r[p.dataIndex].n)) }),
+    xAxis: valAxis(t, { axisLabel: { show: false } }),
+    yAxis: catAxis(t, r.map(x => x.nom), { inverse: true }),
+    series: [{ type: 'bar', data: r.map(x => x.n), barWidth: '60%', itemStyle: Object.assign(barItem(t, true), { color: t.s1 }),
+      label: { show: true, position: 'right', color: t.text2, fontSize: 11, formatter: p => nf.format(p.value) } }],
+  });
+};
+defs['c-surf-v'] = t => {
+  const r = D.surface;
+  return base(t, {
+    title: { text: 'Part des collisions avec victimes', left: 0, top: 0, textStyle: { fontSize: 13, fontWeight: 600, color: t.text } },
+    grid: { left: 8, right: 48, top: 30, bottom: 8, containLabel: true },
+    tooltip: Object.assign(base(t).tooltip, { trigger: 'item', formatter: p => { const x = r[p.dataIndex];
+      return `<b>${x.nom}</b>` + ttRow(t.s2, 'Avec victimes', nf1.format(x.taux_vict) + ' %') + ttRow(t.muted, 'Mortelles ou graves', nf1.format(x.taux_kg) + ' ‰'); } }),
+    xAxis: valAxis(t, { max: 30, axisLabel: { show: false } }),
+    yAxis: catAxis(t, r.map(x => x.nom), { inverse: true }),
+    series: [{ type: 'bar', data: r.map(x => x.taux_vict), barWidth: '60%', itemStyle: Object.assign(barItem(t, true), { color: t.s2 }),
+      label: { show: true, position: 'right', color: t.text2, fontSize: 11, formatter: p => nf1.format(p.value) + ' %' } }],
+  });
+};
+
+// ---------- tableaux (accès aux valeurs sans survol)
+const tables = {
+  carte: () => [['Arrondissement', 'Collisions', 'km²', 'Collisions/km²/an'], D.arrondissements.map(a => [a.nom, nf.format(a.n), nf1.format(a.km2), nf1.format(a.densite)])],
+  arrkg: () => [['Arrondissement', 'Mortelles ou graves', 'Collisions', 'Taux (‰)'], [...D.arrondissements].sort((x, y) => y.kg - x.kg).map(a => [a.nom, nf.format(a.kg), nf.format(a.n), nf1.format(a.taux_kg * 10)])],
+  inter: () => [['Intersection', 'Collisions', 'Avec victimes', 'Mortelles ou graves'], D.intersections.map((r, i) => [`${i + 1}. ${r.nom}`, nf.format(r.n), nf.format(r.vict), nf.format(r.kg)])],
+  rues: () => [['Rue', 'Collisions', 'Avec victimes', 'Mortelles ou graves'], D.rues.map(r => [r.nom, nf.format(r.n), nf.format(r.vict), nf.format(r.kg)])],
+  route: () => [['Lieu', 'Collisions', 'Part (%)', 'Mortelles ou graves', 'Part (%)'], [...D.routes, ...D.localisation].map(r => [r.nom, nf.format(r.n), nf1.format(r.part_n), nf.format(r.kg), nf1.format(r.part_kg)])],
+  jh: () => [['Jour', ...[...Array(24).keys()].map(h => h + ' h')], D.jours.map((j, i) => [j, ...D.jour_heure.filter(c => c[1] === i).map(c => nf.format(c[2]))])],
+  heure: () => [['Heure', 'Collisions', 'Mortelles ou graves', 'Taux (‰)'], D.par_heure.map(r => [r.h + ' h', nf.format(r.n), nf.format(r.kg), nf1.format(r.taux)])],
+  mois: () => [['Mois', 'Piétons / an', 'Cyclistes / an'], D.mois.map(m => [m.m, nf1.format(m.pieton), nf1.format(m.cycliste)])],
+  annee: () => [['Année', 'Sous le seuil', 'Dommages matériels', 'Avec victimes', 'Total'], D.annee.map(r => [r.an, nf.format(r.seuil), nf.format(r.materiels), nf.format(r.victimes), nf.format(r.seuil + r.materiels + r.victimes)])],
+  usagers: () => [['Genre de collision', 'Collisions', 'Part (%)', 'Mortelles ou graves', 'Part (%)'], D.usagers.map(r => [r.nom, nf.format(r.n), nf1.format(r.part_n), nf.format(r.kg), nf1.format(r.part_kg)])],
+  ecl: () => [['Éclairement', 'Collisions', 'Mortelles ou graves', 'Taux (‰)'], D.eclairement.map(r => [r.nom, nf.format(r.n), nf.format(r.kg), nf1.format(r.taux_kg)])],
+  vit: () => [['Vitesse autorisée', 'Collisions', 'Mortelles ou graves', 'Taux (‰)'], D.vitesse.map(r => [r.nom, nf.format(r.n), nf.format(r.kg), nf1.format(r.taux_kg)])],
+  surface: () => [['Chaussée', 'Collisions', 'Avec victimes (%)', 'Mortelles ou graves (‰)'], D.surface.map(r => [r.nom, nf.format(r.n), nf1.format(r.taux_vict), nf1.format(r.taux_kg)])],
+};
+document.querySelectorAll('details[data-table]').forEach(el => {
+  el.addEventListener('toggle', () => {
+    if (!el.open || el.querySelector('table')) return;
+    const [head, rows] = tables[el.dataset.table]();
+    el.insertAdjacentHTML('beforeend', `<div class="tablewrap"><table><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`);
+  });
+});
+
+// ---------- rendu (relancé si le thème change)
+function renderAll() {
+  const t = tokens();
+  for (const [id, def] of Object.entries(defs)) {
+    if (charts[id]) charts[id].dispose();
+    charts[id] = echarts.init($(id), null, { renderer: 'canvas' });
+    charts[id].setOption(def(t, $(id).clientWidth));
+  }
+}
+renderAll();
+let attente;
+window.addEventListener('resize', () => { clearTimeout(attente); attente = setTimeout(renderAll, 150); });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', renderAll);
+new MutationObserver(renderAll).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+// les graphiques sont redessinés une fois la police Archivo chargée
+if (document.fonts) document.fonts.ready.then(renderAll);
+
+// ---------- thème clair / sombre : choix mémorisé, sinon réglage du système
+const CLE_THEME = 'collisions-mtl-theme';
+const sombreActif = () => { const t = document.documentElement.dataset.theme;
+  return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; };
+function majBoutonTheme() {
+  const b = document.getElementById('theme'); if (!b) return;
+  const s = sombreActif();
+  b.textContent = (s ? '☀' : '☾') + (b.classList.contains('icone') ? '' : (s ? ' Thème clair' : ' Thème sombre'));
+  b.title = (s ? 'Passer au thème clair' : 'Passer au thème sombre') + (b.dataset.touche ? ` (${b.dataset.touche})` : '');
+  b.setAttribute('aria-label', b.title);
+}
+function basculerTheme() {
+  const t = sombreActif() ? 'light' : 'dark';
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem(CLE_THEME, t); } catch (e) {}
+}
+document.getElementById('theme').addEventListener('click', basculerTheme);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', majBoutonTheme);
+new MutationObserver(majBoutonTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+majBoutonTheme();
+</script>
+</body>
+</html>

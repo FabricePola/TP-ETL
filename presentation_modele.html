@@ -1,0 +1,541 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Collisions à Montréal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,400..800&display=swap">
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+<script>/* thème mémorisé appliqué avant l'affichage (évite un flash clair) */
+try { const t = localStorage.getItem('collisions-mtl-theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+<style>
+:root {
+  color-scheme: light;
+  --font: 'Archivo', 'Segoe UI', system-ui, sans-serif; --condensed: 75%; --radius: 8px;
+  --brand: #5B2ED8; --brand-strong: #4A22BF; --brand-blue: #1C91F0; --rule: #121534;
+  --page: #F6F6FB; --surface: #FFFFFF; --text: #121534; --text2: #4A4E68; --muted: #767A97;
+  --grid: #E4E5F0; --axis: #C9CBDD; --border: #E4E5F0; --neutral: #E9E9F2; --neutral2: #D9DAE7; --band: #EFEDFA;
+  --s1: #1C91F0; --s2: #5B2ED8; --s3: #A9ADC8;
+  --seq: #EEF6FE,#D2E8FC,#A6D1F9,#6FB6F5,#1C91F0,#1769D6,#1A4A9E,#121534;
+  --heat: rgba(28,145,240,0),#A6D1F9,#1C91F0,#1769D6,#1A3A7A;
+  --accent-bg: #EFEDFA; --good: #0F7B4F; --warn: #B36B00; --s1-soft: #E8F3FE;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+  color-scheme: dark;
+  --brand: #9B83F5; --brand-strong: #B7A6F8; --brand-blue: #1C91F0; --rule: #C5C8DD;
+  --page: #0F1330; --surface: #1A1F42; --text: #F4F4FA; --text2: #C5C8DD; --muted: #8C91B5;
+  --grid: #262C57; --axis: #3A4175; --border: #2C3260; --neutral: #252A52; --neutral2: #333A6B; --band: #232954;
+  --s1: #1C91F0; --s2: #7C5CF0; --s3: #4B5180;
+  --seq: #1C2248,#1A2C5F,#183C7E,#164F9F,#1563BF,#1777DB,#1C91F0,#4FA9F4;
+  --heat: rgba(28,145,240,0),#164F9F,#1777DB,#1C91F0,#4FA9F4;
+  --accent-bg: #221F55; --good: #3CCB7F; --warn: #FAB219; --s1-soft: #16284D;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --brand: #9B83F5; --brand-strong: #B7A6F8; --brand-blue: #1C91F0; --rule: #C5C8DD;
+  --page: #0F1330; --surface: #1A1F42; --text: #F4F4FA; --text2: #C5C8DD; --muted: #8C91B5;
+  --grid: #262C57; --axis: #3A4175; --border: #2C3260; --neutral: #252A52; --neutral2: #333A6B; --band: #232954;
+  --s1: #1C91F0; --s2: #7C5CF0; --s3: #4B5180;
+  --seq: #1C2248,#1A2C5F,#183C7E,#164F9F,#1563BF,#1777DB,#1C91F0,#4FA9F4;
+  --heat: rgba(28,145,240,0),#164F9F,#1777DB,#1C91F0,#4FA9F4;
+  --accent-bg: #221F55; --good: #3CCB7F; --warn: #FAB219; --s1-soft: #16284D;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--page); color: var(--text); font: 16px/1.45 Archivo, 'Segoe UI', system-ui, sans-serif; overflow: hidden; }
+
+/* ---------- diapositives 16:9 dessinées à 1600 x 900, mises à l'échelle de la fenêtre */
+.slide { position: absolute; left: 0; top: 0; width: 1600px; height: 900px; transform-origin: 0 0; background: var(--page);
+  padding: 40px 56px 36px; display: none; flex-direction: column; overflow: hidden; }
+.slide.active { display: flex; }
+.slide.full { padding: 0; }
+.slide-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 18px; }
+.kicker { font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--s2); }
+.slide h2 { font-size: 34px; line-height: 1.15; margin: 4px 0 0; letter-spacing: -0.015em; }
+.num { font-size: 13px; color: var(--muted); }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px 20px; min-width: 0; }
+.card h3 { font-size: 13px; font-weight: 650; letter-spacing: .05em; text-transform: uppercase; color: var(--text2); margin: 0 0 8px; }
+.card p { margin: 0 0 8px; }
+.muted { color: var(--muted); }
+.small { font-size: 14px; }
+code, .code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: .86em; background: var(--band); padding: 1px 5px; border-radius: 4px; }
+ul.clean { list-style: none; margin: 0; padding: 0; }
+
+/* ---------- diapositive 1 */
+.s1 { display: grid; grid-template-columns: 1.35fr 1fr; gap: 22px; flex: 1; min-height: 0; }
+.s1 .left { display: grid; grid-template-rows: auto auto 1fr; gap: 16px; min-height: 0; }
+.titre h1 { font-size: 44px; line-height: 1.08; margin: 6px 0 10px; letter-spacing: -0.02em; }
+.titre .q { font-size: 20px; color: var(--text2); margin: 0; max-width: 820px; }
+.titre .q b { color: var(--text); }
+.auteur { margin-top: 14px; font-size: 15px; color: var(--text2); }
+.auteur b { color: var(--text); font-size: 17px; }
+.chiffres { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.chiffre { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px; }
+.chiffre .v { font-size: 30px; font-weight: 650; line-height: 1.1; }
+.chiffre .l { font-size: 13px; color: var(--text2); }
+.s1 .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; min-height: 0; }
+.vars { display: grid; grid-template-columns: 120px 1fr; gap: 10px 10px; font-size: 15px; align-items: baseline; }
+.s1 .small { font-size: 15.5px; }
+.vars .g { font-weight: 600; color: var(--text2); }
+.vars .code { font-size: 13px; margin: 0 3px 3px 0; display: inline-block; }
+.s1 .right { display: grid; grid-template-rows: 1fr auto; gap: 16px; min-height: 0; }
+.mapcard { display: flex; flex-direction: column; }
+.mapcard .chart { flex: 1; min-height: 0; }
+.legende { display: flex; gap: 18px; font-size: 12.5px; color: var(--text2); margin: 6px 0 10px; flex-wrap: wrap; }
+.legende i { display: inline-block; width: 11px; height: 11px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+.entonnoir { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; }
+.entonnoir .e { text-align: center; }
+.entonnoir .e .v { font-size: 26px; font-weight: 650; }
+.entonnoir .fl { color: var(--muted); font-size: 22px; }
+.question { border-left: 4px solid var(--s2); padding: 4px 0 4px 14px; font-size: 18px; font-weight: 600; margin: 4px 0 10px; }
+
+/* ---------- diapositive 2 */
+.s2 { display: grid; grid-template-columns: 1fr 1.12fr 1fr; gap: 18px; flex: 1; min-height: 0; }
+.col { display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+.checks li { display: grid; grid-template-columns: 22px 1fr; gap: 6px; font-size: 14px; margin: 0 0 7px; line-height: 1.35; }
+.checks .ok { color: var(--good); font-weight: 700; }
+.checks .wa { color: var(--warn); font-weight: 700; }
+.bars { display: grid; grid-template-columns: 170px 1fr 44px; gap: 5px 8px; align-items: center; font-size: 13px; }
+.bars .track { height: 9px; background: var(--band); border-radius: 5px; overflow: hidden; }
+.bars .fill { height: 100%; background: var(--s2); border-radius: 0 5px 5px 0; }
+.bars .val { text-align: right; color: var(--text2); font-variant-numeric: tabular-nums; }
+.steps { counter-reset: s; }
+.steps li { counter-increment: s; display: grid; grid-template-columns: 28px 1fr; gap: 8px; margin: 0 0 9px; font-size: 14px; line-height: 1.35; }
+.steps li::before { content: counter(s); width: 24px; height: 24px; border-radius: 50%; background: var(--s1); color: #fff;
+  font-size: 12.5px; font-weight: 700; display: grid; place-items: center; margin-top: -1px; }
+.steps li span { color: var(--muted); }
+.resultat { background: var(--s1-soft); border-radius: 10px; padding: 10px 14px; font-size: 14.5px; }
+.resultat b { font-size: 18px; }
+table.ab { width: 100%; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+table.ab th, table.ab td { padding: 4px 6px; border-bottom: 1px solid var(--grid); text-align: left; }
+table.ab td.n, table.ab th.n { text-align: right; }
+.apres { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; margin-top: 10px; text-align: center; }
+.apres .v { font-size: 28px; font-weight: 650; }
+.apres .v.hi { color: var(--s2); }
+.apres .l { font-size: 12.5px; color: var(--text2); }
+.limites li { font-size: 14px; margin: 0 0 6px; padding-left: 16px; position: relative; line-height: 1.35; }
+.limites li::before { content: ""; position: absolute; left: 2px; top: 8px; width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
+
+/* ---------- diapositive 3 */
+.slide.full iframe { width: 100%; height: 100%; border: 0; display: block; background: var(--page); }
+
+/* ---------- diapositive 4 */
+.pipeline { display: grid; grid-template-columns: 1fr 34px 1.1fr 34px 0.9fr 34px 1.2fr 34px 1.1fr; align-items: stretch; margin-bottom: 18px; }
+.etape { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; font-size: 14.5px; line-height: 1.35; }
+.etape b { display: block; font-size: 16px; margin-bottom: 3px; }
+.etape .code { font-size: 11.5px; }
+.etape.script { border-top: 3px solid var(--s1); }
+.etape.out { border-top: 3px solid var(--s2); }
+.fleche { display: grid; place-items: center; color: var(--muted); font-size: 22px; }
+.s4 { display: grid; grid-template-columns: 0.8fr 1.25fr 1.15fr; gap: 18px; align-items: start; }
+a.lien { color: var(--s1); font-weight: 600; text-decoration: none; border-bottom: 1px solid currentColor; }
+a.lien:hover { border-bottom-width: 2px; }
+.relancer { margin-top: auto; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-size: 15px; }
+.relancer .code { font-size: 14px; padding: 4px 9px; }
+.relancer .fl { color: var(--muted); }
+.s4 li { font-size: 16.5px; margin: 0 0 10px; line-height: 1.4; }
+.s4 ul { padding-left: 18px; margin: 0; }
+.s4 .sous { font-size: 13px; font-weight: 650; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); margin: 12px 0 6px; }
+
+/* ---------- navigation */
+.nav { position: fixed; right: 14px; bottom: 12px; display: flex; gap: 6px; align-items: center; z-index: 10;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 4px 6px; opacity: .35; transition: opacity .2s; }
+.nav:hover, .nav:focus-within { opacity: 1; }
+body.idle .nav:not(:hover) { opacity: 0; }
+.nav button { border: 0; background: transparent; color: var(--text); font: inherit; font-size: 15px; width: 30px; height: 30px; border-radius: 50%; cursor: pointer; }
+.nav button:hover { background: var(--band); }
+.nav .dot { width: 9px; height: 9px; padding: 0; border-radius: 50%; background: var(--axis); }
+.nav .dot.on { background: var(--s2); }
+.nav .count { font-size: 12.5px; color: var(--text2); padding: 0 6px; font-variant-numeric: tabular-nums; }
+
+/* ---------- écran étroit : diapositives empilées, sans mise à l'échelle */
+@media (max-width: 899px) {
+  body { overflow: auto; }
+  .slide { position: static; display: flex; width: auto; height: auto; transform: none !important; padding: 24px 16px; border-bottom: 1px solid var(--border); }
+  .s1, .s1 .duo, .s2, .s4, .chiffres { grid-template-columns: 1fr; }
+  .chiffres { grid-template-columns: 1fr 1fr; }
+  .pipeline { grid-template-columns: 1fr; }
+  .fleche { transform: rotate(90deg); height: 28px; }
+  .titre h1 { font-size: 30px; }
+  .slide h2 { font-size: 24px; }
+  .mapcard { height: 360px; }
+  .slide.full { height: 3500px; padding: 0; }
+  .nav { opacity: 1 !important; top: 10px; bottom: auto; }
+  .nav > :not(#theme) { display: none; }
+}
+@media print {
+  body { overflow: visible; }
+  .slide { display: flex !important; position: relative; transform: none !important; page-break-after: always; break-after: page; }
+  .nav { display: none; }
+}
+
+/* ---------- Design system Pola IA (v2) : Archivo, titres condensés, filets fins, violet de marque */
+body { font-family: var(--font); font-kerning: normal; }
+h1, h2 { font-stretch: var(--condensed); font-weight: 800; letter-spacing: -0.01em; text-wrap: balance; }
+h3 { font-weight: 700; }
+:focus-visible { outline: 3px solid var(--brand); outline-offset: 3px; border-radius: 2px; }
+a.lien { color: var(--brand); font-weight: 700; border-bottom: 0; text-decoration: underline;
+  text-decoration-thickness: 1.5px; text-underline-offset: .3em; }
+a.lien:hover { color: var(--brand-strong); text-decoration-thickness: 2px; }
+.theme-btn { border: 1.5px solid var(--axis); border-radius: var(--radius); background: var(--surface); color: var(--text);
+  font-weight: 700; transition: border-color .15s ease; }
+.theme-btn:hover { border-color: var(--text); color: var(--text); }
+.marque { display: inline-flex; align-items: center; gap: 10px; color: var(--text);
+  font-stretch: var(--condensed); font-weight: 800; font-size: 22px; letter-spacing: .005em; }
+.marque svg { width: 32px; height: 32px; flex-shrink: 0; }
+.kpi, .card, .panel, .chiffre, .etape, .limites, .constat, .note, .resultat { border-radius: var(--radius); }
+.kpi .v, .chiffre .v, .entonnoir .e .v, .apres .v { font-stretch: var(--condensed); font-weight: 800;
+  font-variant-numeric: tabular-nums; letter-spacing: -0.005em; }
+
+.kicker { font-size: 16px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--brand); }
+.slide h2 { font-size: 46px; line-height: 1.02; }
+.titre .marque { margin-bottom: 14px; }
+.titre h1 { font-size: 60px; line-height: 1; }
+.card h3 { font-size: 21px; font-stretch: var(--condensed); font-weight: 800; letter-spacing: 0; text-transform: none; color: var(--text); }
+.chiffre { border-top: 2px solid var(--rule); }
+.chiffre .v { font-size: 38px; line-height: 1.05; }
+.entonnoir .e .v { font-size: 34px; }
+.apres .v { font-size: 36px; }
+.question { border-left-color: var(--brand); }
+.steps li::before { background: var(--surface); border: 2px solid var(--brand); color: var(--brand);
+  font-stretch: var(--condensed); font-weight: 800; }
+.etape.script { border-top: 2px solid var(--s1); }
+.etape.out { border-top: 2px solid var(--brand); }
+.etape b { font-stretch: var(--condensed); font-weight: 800; font-size: 19px; }
+.nav { border-radius: var(--radius); }
+@media (max-width: 899px) {
+  .titre h1 { font-size: 36px; }
+  .slide h2 { font-size: 30px; }
+}
+</style>
+</head>
+<body>
+
+<!-- ======================= Diapositive 1 ======================= -->
+<section class="slide" id="d1" aria-label="Diapositive 1 : le jeu de données">
+  <div class="s1">
+    <div class="left">
+      <div class="titre">
+        <h1>Collisions routières à Montréal&nbsp;: où et dans quelles circonstances&nbsp;?</h1>
+        <div class="auteur"><b>Fabrice Tachago Pola</b> · 28 novembre 2026</div>
+      </div>
+      <div class="chiffres" id="s1-chiffres"></div>
+      <div class="duo">
+        <div class="card">
+          <h3>Source et contenu</h3>
+          <p class="small">Rapports d'accident de la <b>SAAQ</b>, géolocalisés par la <b>Ville de Montréal</b> (données ouvertes « Collisions routières »), <span id="s1-annees"></span>. Un enregistrement = une collision déclarée par le SPVM.</p>
+          <p class="small">Enrichi avec <b>MUN.csv</b> (répertoire des municipalités, MAMH : nom, population, superficie) et le <b>GeoJSON</b> des limites des arrondissements et villes liées.</p>
+          <p class="small muted" id="s1-cellules"></p>
+        </div>
+        <div class="card">
+          <h3>Principales variables utiles</h3>
+          <div class="vars">
+            <span class="g">Où</span><span><span class="code">LOC_LONG</span><span class="code">LOC_LAT</span><span class="code">RUE_ACCDN</span><span class="code">ACCDN_PRES_DE</span><span class="code">CD_CATEG_ROUTE</span><span class="code">CD_LOCLN_ACCDN</span></span>
+            <span class="g">Quand</span><span><span class="code">DT_ACCDN</span><span class="code">HEURE_ACCDN</span><span class="code">JR_SEMN_ACCDN</span></span>
+            <span class="g">Gravité</span><span><span class="code">GRAVITE</span><span class="code">NB_MORTS</span><span class="code">NB_BLESSES_GRAVES</span><span class="code">NB_VICTIMES_TOTAL</span></span>
+            <span class="g">Circonstances</span><span><span class="code">CD_GENRE_ACCDN</span><span class="code">CD_ECLRM</span><span class="code">CD_ETAT_SURFC</span><span class="code">CD_COND_METEO</span><span class="code">VITESSE_AUTOR</span></span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="right">
+      <div class="card mapcard">
+        <h3>Périmètre analysé</h3>
+        <div class="chart" id="c-perimetre"></div>
+        <div class="legende"><span><i style="background:var(--s1)"></i>19 arrondissements de la Ville de Montréal (analysés)</span><span><i style="background:var(--neutral);outline:1px solid var(--axis)"></i>villes liées (exclues)</span></div>
+        <div class="entonnoir" id="s1-filtre"></div>
+      </div>
+      <div class="card">
+        <h3>Choix et question d'analyse</h3>
+        <div class="question">Quels endroits et quelles circonstances sont associés à davantage de collisions, et aux collisions les plus graves&nbsp;?</div>
+        <p class="small">Un enjeu concret de sécurité publique, avec des données riches à la fois en <b>lieux</b> (coordonnées, rues, intersections) et en <b>circonstances</b> (heure, éclairage, chaussée, usagers). Le volume permet de croiser ces dimensions.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= Diapositive 2 ======================= -->
+<section class="slide" id="d2" aria-label="Diapositive 2 : le prétraitement">
+  <div class="slide-head">
+    <div><div class="kicker">Prétraitement</div><h2>Vérifier, corriger, enrichir : 9 traitements tracés dans Traitement.py</h2></div>
+    <div class="num">2 / 4</div>
+  </div>
+  <div class="s2">
+    <div class="col">
+      <div class="card">
+        <h3>Vérifications effectuées</h3>
+        <ul class="clean checks" id="s2-checks"></ul>
+      </div>
+      <div class="card" style="flex:1">
+        <h3>Valeurs manquantes ou « Non précisé »</h3>
+        <div class="bars" id="s2-bars"></div>
+        <p class="small muted" style="margin:10px 0 0">Gardées visibles (« Non précisé ») plutôt que supprimées : aucune ligne n'est perdue.</p>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card" style="flex:1">
+        <h3>Préparations réalisées et leur utilité</h3>
+        <ol class="clean steps" id="s2-steps"></ol>
+        <div class="resultat" id="s2-resultat"></div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card">
+        <h3>Avant / après : harmonisation des rues</h3>
+        <table class="ab" id="s2-ab"></table>
+        <div class="apres" id="s2-apres"></div>
+      </div>
+      <div class="card" style="flex:1">
+        <h3>Limites restantes</h3>
+        <ul class="clean limites" id="s2-limites"></ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= Diapositive 3 ======================= -->
+<section class="slide full" id="d3" aria-label="Diapositive 3 : l'analyse et le tableau de bord">
+  <iframe id="tdb" title="Tableau de bord des collisions routières à Montréal" srcdoc="__TABLEAU_SRCDOC__"></iframe>
+</section>
+
+<!-- ======================= Diapositive 4 ======================= -->
+<section class="slide" id="d4" aria-label="Diapositive 4 : méthodes de travail et IA">
+  <div class="slide-head">
+    <div><div class="kicker">Méthodes de travail et IA</div><h2>Une chaîne de scripts reproductible, des résultats vérifiés à chaque étape</h2></div>
+    <div class="num">4 / 4</div>
+  </div>
+  <div class="pipeline" id="s4-pipeline"></div>
+  <div class="s4">
+    <div class="card">
+      <h3>Outils</h3>
+      <ul>
+        <li><b>Python</b> : pandas (lecture, nettoyage, agrégation), shapely (point dans polygone), numpy</li>
+        <li><b>Apache ECharts</b> : cartes, graphiques et tableau de bord interactifs</li>
+        <li><b>HTML / CSS</b> : pages et présentation web, mode clair et sombre</li>
+        <li><b>Claude Code</b> : assistant IA</li>
+		<li><b>Tabalyst</b> : outil d'analyse de données</li>
+      </ul>
+      <div class="sous">Rôle des scripts</div>
+      <ul>
+        <li>Tout est relançable de la source au résultat</li>
+        <li>Chaque traitement affiche son effet (lignes touchées, exemples)</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>L'IA : pour quoi, avec quelles vérifications</h3>
+      <ul>
+        <li><b>Tâches confiées</b> : exploration des fichiers et de la documentation, écriture du code Python, conception des graphiques, première rédaction des constats.</li>
+        <li><b>Validation</b> : Vérifications manuelles à chaque changement demandé</li>
+        <li><b>Contrôles automatiques</b> : 0 doublon, 0 incohérence date/jour, total par année = total général, superficie GeoJSON (429,9 km²) proche de MUN.csv (431,5 km²).</li>
+        <li><b>Constats calculés par le code</b>, jamais saisis à la main ; relecture de chaque graphique.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Décisions assumées</h3>
+      <ul>
+        <li>Ville de Montréal seulement : un territoire, des arrondissements comparables</li>
+        <li>Gravité mesurée par un <b>taux</b> (‰), en plus des nombres</li>
+        <li>Densité par km² pour comparer les arrondissements</li>
+        <li>Points imprécis exclus de la carte de chaleur, gardés ailleurs</li>
+      </ul>
+      <div class="sous">Ce que je retiens</div>
+      <ul>
+        <li>Un nombre de collisions mesure aussi l'<b>exposition</b> ; le taux de gravité révèle une autre réalité (piétons, nuit).</li>
+        <li>La qualité de la donnée (géolocalisation, déclaration) borne ce qu'on peut affirmer.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="card relancer">
+    <h3 style="margin:0 6px 0 0">Tout regénérer, de la source aux diapositives</h3>
+    <span class="code">python Traitement.py</span><span class="fl">→</span>
+    <span class="code">python Graphiques_explicatifs.py</span><span class="fl">→</span>
+    <span class="code">python Tableau_de_bord.py</span><span class="fl">→</span>
+    <span class="code">python Presentation.py</span>
+  </div>
+</section>
+
+<nav class="nav" aria-label="Navigation">
+  <button id="prev" aria-label="Diapositive précédente">‹</button>
+  <span id="dots"></span>
+  <span class="count" id="count"></span>
+  <button id="next" aria-label="Diapositive suivante">›</button>
+  <button id="theme" class="icone" data-touche="T" type="button"></button>
+  <button id="fs" aria-label="Plein écran" title="Plein écran (F)">⛶</button>
+</nav>
+
+<script>
+const D = /*__DONNEES__*/null;
+const nf = new Intl.NumberFormat('fr-CA');
+const nf1 = new Intl.NumberFormat('fr-CA', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const $ = id => document.getElementById(id);
+const S1 = D.s1, S2 = D.s2, K = D.kpi;
+const M = x => nf1.format(x / 1e6) + ' M';
+
+// ---------- diapositive 1
+$('s1-annees').textContent = S1.annees;
+$('s1-cellules').textContent = `Sur les ${S1.nb_utiles} variables utiles : ${nf.format(S1.n_brut)} enregistrements × ${S1.nb_utiles} = ${M(S1.cellules_brut)} de cellules, dont ${M(S1.valeurs_brut)} renseignées (${Math.round(S1.valeurs_brut / S1.cellules_brut * 100)} %).`;
+$('s1-chiffres').innerHTML = [
+  [nf.format(S1.n_brut), 'enregistrements (collisions)'],
+  [S1.nb_utiles, `variables utiles (sur ${S1.cols_brut} champs)`],
+  [M(S1.valeurs_brut), `valeurs renseignées (${S1.nb_utiles} variables utiles)`],
+  ['10 ans', S1.annees],
+].map(([v, l]) => `<div class="chiffre"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('');
+$('s1-filtre').innerHTML = `<div class="e"><div class="v">${nf.format(S1.n_brut)}</div><div class="small muted">collisions, ${S1.n_municipalites} municipalités</div></div>
+  <div class="fl">→</div>
+  <div class="e"><div class="v" style="color:var(--s1)">${nf.format(S1.n_mtl)}</div><div class="small muted">Ville de Montréal (${Math.round(S1.part_mtl * 100)} %), aucun échantillonnage</div></div>`;
+
+// ---------- diapositive 2
+$('s2-checks').innerHTML = [
+  ['ok', `Doublons : ${S2.doublons_lignes} ligne identique, ${S2.doublons_id} identifiant répété`],
+  ['ok', 'Date, jour de la semaine et année : 0 incohérence'],
+  ['ok', 'GRAVITÉ et nombre de victimes : 0 écart'],
+  ['wa', `${S2.muncp_vides} codes de municipalité vides`],
+  ['wa', `${nf.format(S2.vitesse_zero)} vitesses autorisées à 0 km/h (impossible)`],
+  ['wa', `Formats incohérents : « ${S2.reg_adm_graphies.join(' » / « ')} » ; ${nf.format(S2.graphies_brut)} graphies de rue`],
+  ['wa', `${nf.format(S2.loc_non_fiable)} collisions placées au centre du poste de quartier (précision nulle)`],
+].map(([c, t]) => `<li><span class="${c}">${c === 'ok' ? '✓' : '!'}</span><span>${t}</span></li>`).join('');
+const maxM = Math.max(...S2.manquants.map(m => m[1]));
+$('s2-bars').innerHTML = S2.manquants.map(([k, v]) =>
+  `<span>${k}</span><span class="track"><span class="fill" style="display:block;width:${v / maxM * 100}%"></span></span><span class="val">${nf1.format(v)} %</span>`).join('');
+$('s2-steps').innerHTML = [
+  ['Arrondissement de chaque collision', 'point dans polygone (coordonnées × GeoJSON) : analyse par territoire'],
+  [`${S2.muncp_vides} codes de municipalité complétés`, 'déduits de l\'arrondissement, code validé dans MUN.csv'],
+  [`Filtre Ville de Montréal : ${nf.format(S1.n_mtl)} lignes`, 'villes liées et hors île retirées'],
+  ['6 colonnes retirées', 'constantes après le filtre ou vides à plus de 99 %'],
+  ['Types convertis, MOIS, SAISON, HEURE', `${nf.format(S2.vitesse_zero)} vitesses à 0 → valeur manquante`],
+  ['Indicateurs de gravité', 'avec victimes, mortelle ou grave, bilan routier'],
+  ['8 variables codées décodées', 'codes SAAQ → libellés lisibles (documentation)'],
+  ['Fiabilité de la localisation', `${nf.format(S2.loc_non_fiable)} points exclus de la carte de chaleur`],
+  ['Rues harmonisées, clé d\'intersection', `${nf.format(S2.intersections)} collisions à une intersection nommée`],
+].map(([t, u]) => `<li><div><b>${t}</b><br><span>${u}</span></div></li>`).join('');
+$('s2-resultat').innerHTML = `Résultat : <b>${nf.format(S1.n_mtl)} lignes, ${M(S2.valeurs_net)} valeurs renseignées</b> sur les ${S1.nb_utiles} variables utiles (seuil demandé : 700 000).`;
+$('s2-ab').innerHTML = `<thead><tr><th>Graphie dans le fichier brut</th><th class="n">Collisions</th></tr></thead><tbody>`
+  + S2.hb_variantes.map(([k, v]) => `<tr><td><span class="code">${k}</span></td><td class="n">${nf.format(v)}</td></tr>`).join('')
+  + `<tr><td class="muted">… ${S2.hb_nb_variantes - S2.hb_variantes.length} autres graphies</td><td class="n muted">${nf.format(S2.hb_net - S2.hb_variantes.reduce((a, b) => a + b[1], 0))}</td></tr></tbody>`;
+$('s2-apres').innerHTML = `<div><div class="v">${nf.format(S2.hb_brut)}</div><div class="l">avant : graphie exacte « HENRI BOURASSA »</div></div>
+  <div class="muted" style="font-size:22px">→</div>
+  <div><div class="v hi">${nf.format(S2.hb_net)}</div><div class="l">après : une seule rue (+${Math.round((S2.hb_net / S2.hb_brut - 1) * 100)} %)</div></div>`;
+$('s2-limites').innerHTML = [
+  `Vitesse autorisée inconnue pour ${nf1.format(S2.manquants[0][1])} % des collisions ; heure inconnue pour ${nf1.format(S2.manquants.find(m => m[0] === 'Heure')[1])} %`,
+  'Dommages sous le seuil de 2 000 $ : baisse de moitié en 2014, cause non documentée',
+  'Ni débits de circulation ni longueur des rues : les nombres reflètent aussi l\'exposition',
+  'Harmonisation automatique : quelques graphies rares peuvent subsister',
+].map(t => `<li>${t}</li>`).join('');
+
+// ---------- diapositive 4
+$('s4-pipeline').innerHTML = [
+  ['etape', 'Sources', `<span class="code">collisions_routieres.csv</span> <span class="code">MUN.csv</span> <span class="code">GeoJSON</span>`],
+  ['etape script', 'Traitement.py', '9 traitements, contrôles et exemples affichés'],
+  ['etape', 'CSV nettoyé', `${nf.format(S1.n_mtl)} × ${S2.cols_net}`],
+  ['etape script', 'Graphiques_explicatifs.py · Tableau_de_bord.py', 'agrégats, croisements, constats calculés'],
+  ['etape out', 'Pages web ECharts', '<a class="lien" href="graphiques_explicatifs.html" target="_blank" rel="noopener">16 graphiques explicatifs ↗</a>, tableau de bord, présentation'],
+].map(([c, t, d], i) => (i ? '<div class="fleche">→</div>' : '') + `<div class="${c}"><b>${t}</b>${d}</div>`).join('');
+
+// ---------- carte du périmètre (diapositive 1)
+echarts.registerMap('montreal', D.geo);
+let carte;
+function tokens() {
+  const s = getComputedStyle(document.documentElement), v = n => s.getPropertyValue(n).trim();
+  return { surface: v('--surface'), text: v('--text'), text2: v('--text2'), neutral: v('--neutral'), s1: v('--s1'), border: v('--border'), muted: v('--muted') };
+}
+function renderCarte() {
+  const t = tokens();
+  if (carte) carte.dispose();
+  carte = echarts.init($('c-perimetre'));
+  carte.setOption({
+    textStyle: { fontFamily: "Archivo, 'Segoe UI', system-ui, sans-serif" },
+    tooltip: { backgroundColor: t.surface, borderColor: t.border, textStyle: { color: t.text, fontSize: 12 },
+      formatter: p => `<b>${p.name}</b><br>${p.data && p.data.ville ? 'Ville liée : exclue' : 'Arrondissement de la Ville de Montréal'}` },
+    legend: { show: false },
+    series: [{ type: 'map', map: 'montreal', aspectScale: 0.72, roam: false, top: 4, bottom: 4, selectedMode: false,
+      itemStyle: { areaColor: t.s1, borderColor: t.surface, borderWidth: 0.8 },
+      emphasis: { itemStyle: { areaColor: t.s1, opacity: .8 }, label: { show: false } },
+      data: D.villes_liees.map(n => ({ name: n, ville: true, itemStyle: { areaColor: t.neutral }, emphasis: { itemStyle: { areaColor: t.neutral } } })) }],
+  });
+}
+
+// ---------- navigation et mise à l'échelle
+const slides = [...document.querySelectorAll('.slide')];
+let courant = Math.min(Math.max(parseInt(location.hash.slice(1)) || 1, 1), slides.length) - 1;
+const etroit = matchMedia('(max-width: 899px)');
+$('dots').innerHTML = slides.map((_, i) => `<button class="dot" aria-label="Diapositive ${i + 1}" data-i="${i}"></button>`).join('');
+function echelle() {
+  if (etroit.matches) { slides.forEach(s => s.style.transform = ''); return; }
+  const w = document.documentElement.clientWidth, h = document.documentElement.clientHeight, s = Math.min(w / 1600, h / 900);
+  slides.forEach(sl => sl.style.transform = `translate(${(w - 1600 * s) / 2}px, ${(h - 900 * s) / 2}px) scale(${s})`);
+}
+function aller(i) {
+  courant = Math.min(Math.max(i, 0), slides.length - 1);
+  slides.forEach((s, j) => s.classList.toggle('active', j === courant));
+  document.querySelectorAll('.dot').forEach((d, j) => d.classList.toggle('on', j === courant));
+  $('count').textContent = `${courant + 1} / ${slides.length}`;
+  history.replaceState(null, '', '#' + (courant + 1));
+  if (courant === 0) requestAnimationFrame(() => carte && carte.resize());
+}
+function touche(e) {
+  if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); aller(courant + 1); }
+  else if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); aller(courant - 1); }
+  else if (e.key === 'Home') aller(0);
+  else if (e.key === 'End') aller(slides.length - 1);
+  else if (e.key === 'f' || e.key === 'F') plein();
+  else if (e.key === 't' || e.key === 'T') basculerTheme();
+}
+function plein() { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); }
+document.addEventListener('keydown', touche);
+// les touches restent actives quand le pointeur est sur le tableau de bord (iframe de même origine)
+$('tdb').addEventListener('load', () => { try { $('tdb').contentWindow.document.addEventListener('keydown', touche); } catch (e) {} themeTableau(); });
+$('prev').onclick = () => aller(courant - 1);
+$('next').onclick = () => aller(courant + 1);
+$('fs').onclick = plein;
+$('dots').onclick = e => { if (e.target.dataset.i) aller(+e.target.dataset.i); };
+function tout() { echelle(); renderCarte(); }
+let attente;
+window.addEventListener('resize', () => { clearTimeout(attente); attente = setTimeout(tout, 150); });
+etroit.addEventListener('change', tout);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', renderCarte);
+// le tableau de bord intégré (iframe) prend le thème de la présentation
+function themeTableau() {
+  try { const th = document.documentElement.dataset.theme, dd = $('tdb').contentDocument.documentElement;
+    th ? dd.setAttribute('data-theme', th) : dd.removeAttribute('data-theme'); } catch (e) {}
+}
+new MutationObserver(() => { renderCarte(); themeTableau(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+window.addEventListener('hashchange', () => { const i = parseInt(location.hash.slice(1)) - 1; if (i !== courant && i >= 0) aller(i); });
+// la barre de navigation s'efface après 2,5 s sans mouvement de souris (pour ne pas masquer la diapositive)
+let repos;
+function actif() { document.body.classList.remove('idle'); clearTimeout(repos); repos = setTimeout(() => document.body.classList.add('idle'), 2500); }
+document.addEventListener('mousemove', actif);
+$('tdb').addEventListener('load', () => { try { $('tdb').contentWindow.document.addEventListener('mousemove', actif); } catch (e) {} });
+actif();
+aller(courant);
+tout();
+
+// les graphiques sont redessinés une fois la police Archivo chargée
+if (document.fonts) document.fonts.ready.then(renderCarte);
+
+// ---------- thème clair / sombre : choix mémorisé, sinon réglage du système
+const CLE_THEME = 'collisions-mtl-theme';
+const sombreActif = () => { const t = document.documentElement.dataset.theme;
+  return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; };
+function majBoutonTheme() {
+  const b = document.getElementById('theme'); if (!b) return;
+  const s = sombreActif();
+  b.textContent = (s ? '☀' : '☾') + (b.classList.contains('icone') ? '' : (s ? ' Thème clair' : ' Thème sombre'));
+  b.title = (s ? 'Passer au thème clair' : 'Passer au thème sombre') + (b.dataset.touche ? ` (${b.dataset.touche})` : '');
+  b.setAttribute('aria-label', b.title);
+}
+function basculerTheme() {
+  const t = sombreActif() ? 'light' : 'dark';
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem(CLE_THEME, t); } catch (e) {}
+}
+document.getElementById('theme').addEventListener('click', basculerTheme);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', majBoutonTheme);
+new MutationObserver(majBoutonTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+majBoutonTheme();
+</script>
+</body>
+</html>

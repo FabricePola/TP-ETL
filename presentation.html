@@ -1,0 +1,953 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Collisions à Montréal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,400..800&display=swap">
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+<script>/* thème mémorisé appliqué avant l'affichage (évite un flash clair) */
+try { const t = localStorage.getItem('collisions-mtl-theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+<style>
+:root {
+  color-scheme: light;
+  --font: 'Archivo', 'Segoe UI', system-ui, sans-serif; --condensed: 75%; --radius: 8px;
+  --brand: #5B2ED8; --brand-strong: #4A22BF; --brand-blue: #1C91F0; --rule: #121534;
+  --page: #F6F6FB; --surface: #FFFFFF; --text: #121534; --text2: #4A4E68; --muted: #767A97;
+  --grid: #E4E5F0; --axis: #C9CBDD; --border: #E4E5F0; --neutral: #E9E9F2; --neutral2: #D9DAE7; --band: #EFEDFA;
+  --s1: #1C91F0; --s2: #5B2ED8; --s3: #A9ADC8;
+  --seq: #EEF6FE,#D2E8FC,#A6D1F9,#6FB6F5,#1C91F0,#1769D6,#1A4A9E,#121534;
+  --heat: rgba(28,145,240,0),#A6D1F9,#1C91F0,#1769D6,#1A3A7A;
+  --accent-bg: #EFEDFA; --good: #0F7B4F; --warn: #B36B00; --s1-soft: #E8F3FE;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+  color-scheme: dark;
+  --brand: #9B83F5; --brand-strong: #B7A6F8; --brand-blue: #1C91F0; --rule: #C5C8DD;
+  --page: #0F1330; --surface: #1A1F42; --text: #F4F4FA; --text2: #C5C8DD; --muted: #8C91B5;
+  --grid: #262C57; --axis: #3A4175; --border: #2C3260; --neutral: #252A52; --neutral2: #333A6B; --band: #232954;
+  --s1: #1C91F0; --s2: #7C5CF0; --s3: #4B5180;
+  --seq: #1C2248,#1A2C5F,#183C7E,#164F9F,#1563BF,#1777DB,#1C91F0,#4FA9F4;
+  --heat: rgba(28,145,240,0),#164F9F,#1777DB,#1C91F0,#4FA9F4;
+  --accent-bg: #221F55; --good: #3CCB7F; --warn: #FAB219; --s1-soft: #16284D;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --brand: #9B83F5; --brand-strong: #B7A6F8; --brand-blue: #1C91F0; --rule: #C5C8DD;
+  --page: #0F1330; --surface: #1A1F42; --text: #F4F4FA; --text2: #C5C8DD; --muted: #8C91B5;
+  --grid: #262C57; --axis: #3A4175; --border: #2C3260; --neutral: #252A52; --neutral2: #333A6B; --band: #232954;
+  --s1: #1C91F0; --s2: #7C5CF0; --s3: #4B5180;
+  --seq: #1C2248,#1A2C5F,#183C7E,#164F9F,#1563BF,#1777DB,#1C91F0,#4FA9F4;
+  --heat: rgba(28,145,240,0),#164F9F,#1777DB,#1C91F0,#4FA9F4;
+  --accent-bg: #221F55; --good: #3CCB7F; --warn: #FAB219; --s1-soft: #16284D;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--page); color: var(--text); font: 16px/1.45 Archivo, 'Segoe UI', system-ui, sans-serif; overflow: hidden; }
+
+/* ---------- diapositives 16:9 dessinées à 1600 x 900, mises à l'échelle de la fenêtre */
+.slide { position: absolute; left: 0; top: 0; width: 1600px; height: 900px; transform-origin: 0 0; background: var(--page);
+  padding: 40px 56px 36px; display: none; flex-direction: column; overflow: hidden; }
+.slide.active { display: flex; }
+.slide.full { padding: 0; }
+.slide-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 18px; }
+.kicker { font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--s2); }
+.slide h2 { font-size: 34px; line-height: 1.15; margin: 4px 0 0; letter-spacing: -0.015em; }
+.num { font-size: 13px; color: var(--muted); }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px 20px; min-width: 0; }
+.card h3 { font-size: 13px; font-weight: 650; letter-spacing: .05em; text-transform: uppercase; color: var(--text2); margin: 0 0 8px; }
+.card p { margin: 0 0 8px; }
+.muted { color: var(--muted); }
+.small { font-size: 14px; }
+code, .code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: .86em; background: var(--band); padding: 1px 5px; border-radius: 4px; }
+ul.clean { list-style: none; margin: 0; padding: 0; }
+
+/* ---------- diapositive 1 */
+.s1 { display: grid; grid-template-columns: 1.35fr 1fr; gap: 22px; flex: 1; min-height: 0; }
+.s1 .left { display: grid; grid-template-rows: auto auto 1fr; gap: 16px; min-height: 0; }
+.titre h1 { font-size: 44px; line-height: 1.08; margin: 6px 0 10px; letter-spacing: -0.02em; }
+.titre .q { font-size: 20px; color: var(--text2); margin: 0; max-width: 820px; }
+.titre .q b { color: var(--text); }
+.auteur { margin-top: 14px; font-size: 15px; color: var(--text2); }
+.auteur b { color: var(--text); font-size: 17px; }
+.chiffres { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.chiffre { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px; }
+.chiffre .v { font-size: 30px; font-weight: 650; line-height: 1.1; }
+.chiffre .l { font-size: 13px; color: var(--text2); }
+.s1 .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; min-height: 0; }
+.vars { display: grid; grid-template-columns: 120px 1fr; gap: 10px 10px; font-size: 15px; align-items: baseline; }
+.s1 .small { font-size: 15.5px; }
+.vars .g { font-weight: 600; color: var(--text2); }
+.vars .code { font-size: 13px; margin: 0 3px 3px 0; display: inline-block; }
+.s1 .right { display: grid; grid-template-rows: 1fr auto; gap: 16px; min-height: 0; }
+.mapcard { display: flex; flex-direction: column; }
+.mapcard .chart { flex: 1; min-height: 0; }
+.legende { display: flex; gap: 18px; font-size: 12.5px; color: var(--text2); margin: 6px 0 10px; flex-wrap: wrap; }
+.legende i { display: inline-block; width: 11px; height: 11px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+.entonnoir { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; }
+.entonnoir .e { text-align: center; }
+.entonnoir .e .v { font-size: 26px; font-weight: 650; }
+.entonnoir .fl { color: var(--muted); font-size: 22px; }
+.question { border-left: 4px solid var(--s2); padding: 4px 0 4px 14px; font-size: 18px; font-weight: 600; margin: 4px 0 10px; }
+
+/* ---------- diapositive 2 */
+.s2 { display: grid; grid-template-columns: 1fr 1.12fr 1fr; gap: 18px; flex: 1; min-height: 0; }
+.col { display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+.checks li { display: grid; grid-template-columns: 22px 1fr; gap: 6px; font-size: 14px; margin: 0 0 7px; line-height: 1.35; }
+.checks .ok { color: var(--good); font-weight: 700; }
+.checks .wa { color: var(--warn); font-weight: 700; }
+.bars { display: grid; grid-template-columns: 170px 1fr 44px; gap: 5px 8px; align-items: center; font-size: 13px; }
+.bars .track { height: 9px; background: var(--band); border-radius: 5px; overflow: hidden; }
+.bars .fill { height: 100%; background: var(--s2); border-radius: 0 5px 5px 0; }
+.bars .val { text-align: right; color: var(--text2); font-variant-numeric: tabular-nums; }
+.steps { counter-reset: s; }
+.steps li { counter-increment: s; display: grid; grid-template-columns: 28px 1fr; gap: 8px; margin: 0 0 9px; font-size: 14px; line-height: 1.35; }
+.steps li::before { content: counter(s); width: 24px; height: 24px; border-radius: 50%; background: var(--s1); color: #fff;
+  font-size: 12.5px; font-weight: 700; display: grid; place-items: center; margin-top: -1px; }
+.steps li span { color: var(--muted); }
+.resultat { background: var(--s1-soft); border-radius: 10px; padding: 10px 14px; font-size: 14.5px; }
+.resultat b { font-size: 18px; }
+table.ab { width: 100%; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+table.ab th, table.ab td { padding: 4px 6px; border-bottom: 1px solid var(--grid); text-align: left; }
+table.ab td.n, table.ab th.n { text-align: right; }
+.apres { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; margin-top: 10px; text-align: center; }
+.apres .v { font-size: 28px; font-weight: 650; }
+.apres .v.hi { color: var(--s2); }
+.apres .l { font-size: 12.5px; color: var(--text2); }
+.limites li { font-size: 14px; margin: 0 0 6px; padding-left: 16px; position: relative; line-height: 1.35; }
+.limites li::before { content: ""; position: absolute; left: 2px; top: 8px; width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
+
+/* ---------- diapositive 3 */
+.slide.full iframe { width: 100%; height: 100%; border: 0; display: block; background: var(--page); }
+
+/* ---------- diapositive 4 */
+.pipeline { display: grid; grid-template-columns: 1fr 34px 1.1fr 34px 0.9fr 34px 1.2fr 34px 1.1fr; align-items: stretch; margin-bottom: 18px; }
+.etape { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; font-size: 14.5px; line-height: 1.35; }
+.etape b { display: block; font-size: 16px; margin-bottom: 3px; }
+.etape .code { font-size: 11.5px; }
+.etape.script { border-top: 3px solid var(--s1); }
+.etape.out { border-top: 3px solid var(--s2); }
+.fleche { display: grid; place-items: center; color: var(--muted); font-size: 22px; }
+.s4 { display: grid; grid-template-columns: 0.8fr 1.25fr 1.15fr; gap: 18px; align-items: start; }
+a.lien { color: var(--s1); font-weight: 600; text-decoration: none; border-bottom: 1px solid currentColor; }
+a.lien:hover { border-bottom-width: 2px; }
+.relancer { margin-top: auto; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-size: 15px; }
+.relancer .code { font-size: 14px; padding: 4px 9px; }
+.relancer .fl { color: var(--muted); }
+.s4 li { font-size: 16.5px; margin: 0 0 10px; line-height: 1.4; }
+.s4 ul { padding-left: 18px; margin: 0; }
+.s4 .sous { font-size: 13px; font-weight: 650; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); margin: 12px 0 6px; }
+
+/* ---------- navigation */
+.nav { position: fixed; right: 14px; bottom: 12px; display: flex; gap: 6px; align-items: center; z-index: 10;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 4px 6px; opacity: .35; transition: opacity .2s; }
+.nav:hover, .nav:focus-within { opacity: 1; }
+body.idle .nav:not(:hover) { opacity: 0; }
+.nav button { border: 0; background: transparent; color: var(--text); font: inherit; font-size: 15px; width: 30px; height: 30px; border-radius: 50%; cursor: pointer; }
+.nav button:hover { background: var(--band); }
+.nav .dot { width: 9px; height: 9px; padding: 0; border-radius: 50%; background: var(--axis); }
+.nav .dot.on { background: var(--s2); }
+.nav .count { font-size: 12.5px; color: var(--text2); padding: 0 6px; font-variant-numeric: tabular-nums; }
+
+/* ---------- écran étroit : diapositives empilées, sans mise à l'échelle */
+@media (max-width: 899px) {
+  body { overflow: auto; }
+  .slide { position: static; display: flex; width: auto; height: auto; transform: none !important; padding: 24px 16px; border-bottom: 1px solid var(--border); }
+  .s1, .s1 .duo, .s2, .s4, .chiffres { grid-template-columns: 1fr; }
+  .chiffres { grid-template-columns: 1fr 1fr; }
+  .pipeline { grid-template-columns: 1fr; }
+  .fleche { transform: rotate(90deg); height: 28px; }
+  .titre h1 { font-size: 30px; }
+  .slide h2 { font-size: 24px; }
+  .mapcard { height: 360px; }
+  .slide.full { height: 3500px; padding: 0; }
+  .nav { opacity: 1 !important; top: 10px; bottom: auto; }
+  .nav > :not(#theme) { display: none; }
+}
+@media print {
+  body { overflow: visible; }
+  .slide { display: flex !important; position: relative; transform: none !important; page-break-after: always; break-after: page; }
+  .nav { display: none; }
+}
+
+/* ---------- Design system Pola IA (v2) : Archivo, titres condensés, filets fins, violet de marque */
+body { font-family: var(--font); font-kerning: normal; }
+h1, h2 { font-stretch: var(--condensed); font-weight: 800; letter-spacing: -0.01em; text-wrap: balance; }
+h3 { font-weight: 700; }
+:focus-visible { outline: 3px solid var(--brand); outline-offset: 3px; border-radius: 2px; }
+a.lien { color: var(--brand); font-weight: 700; border-bottom: 0; text-decoration: underline;
+  text-decoration-thickness: 1.5px; text-underline-offset: .3em; }
+a.lien:hover { color: var(--brand-strong); text-decoration-thickness: 2px; }
+.theme-btn { border: 1.5px solid var(--axis); border-radius: var(--radius); background: var(--surface); color: var(--text);
+  font-weight: 700; transition: border-color .15s ease; }
+.theme-btn:hover { border-color: var(--text); color: var(--text); }
+.marque { display: inline-flex; align-items: center; gap: 10px; color: var(--text);
+  font-stretch: var(--condensed); font-weight: 800; font-size: 22px; letter-spacing: .005em; }
+.marque svg { width: 32px; height: 32px; flex-shrink: 0; }
+.kpi, .card, .panel, .chiffre, .etape, .limites, .constat, .note, .resultat { border-radius: var(--radius); }
+.kpi .v, .chiffre .v, .entonnoir .e .v, .apres .v { font-stretch: var(--condensed); font-weight: 800;
+  font-variant-numeric: tabular-nums; letter-spacing: -0.005em; }
+
+.kicker { font-size: 16px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--brand); }
+.slide h2 { font-size: 46px; line-height: 1.02; }
+.titre .marque { margin-bottom: 14px; }
+.titre h1 { font-size: 60px; line-height: 1; }
+.card h3 { font-size: 21px; font-stretch: var(--condensed); font-weight: 800; letter-spacing: 0; text-transform: none; color: var(--text); }
+.chiffre { border-top: 2px solid var(--rule); }
+.chiffre .v { font-size: 38px; line-height: 1.05; }
+.entonnoir .e .v { font-size: 34px; }
+.apres .v { font-size: 36px; }
+.question { border-left-color: var(--brand); }
+.steps li::before { background: var(--surface); border: 2px solid var(--brand); color: var(--brand);
+  font-stretch: var(--condensed); font-weight: 800; }
+.etape.script { border-top: 2px solid var(--s1); }
+.etape.out { border-top: 2px solid var(--brand); }
+.etape b { font-stretch: var(--condensed); font-weight: 800; font-size: 19px; }
+.nav { border-radius: var(--radius); }
+@media (max-width: 899px) {
+  .titre h1 { font-size: 36px; }
+  .slide h2 { font-size: 30px; }
+}
+</style>
+</head>
+<body>
+
+<!-- ======================= Diapositive 1 ======================= -->
+<section class="slide" id="d1" aria-label="Diapositive 1 : le jeu de données">
+  <div class="s1">
+    <div class="left">
+      <div class="titre">
+        <h1>Collisions routières à Montréal&nbsp;: où et dans quelles circonstances&nbsp;?</h1>
+        <div class="auteur"><b>Fabrice Tachago Pola</b> · 28 novembre 2026</div>
+      </div>
+      <div class="chiffres" id="s1-chiffres"></div>
+      <div class="duo">
+        <div class="card">
+          <h3>Source et contenu</h3>
+          <p class="small">Rapports d'accident de la <b>SAAQ</b>, géolocalisés par la <b>Ville de Montréal</b> (données ouvertes « Collisions routières »), <span id="s1-annees"></span>. Un enregistrement = une collision déclarée par le SPVM.</p>
+          <p class="small">Enrichi avec <b>MUN.csv</b> (répertoire des municipalités, MAMH : nom, population, superficie) et le <b>GeoJSON</b> des limites des arrondissements et villes liées.</p>
+          <p class="small muted" id="s1-cellules"></p>
+        </div>
+        <div class="card">
+          <h3>Principales variables utiles</h3>
+          <div class="vars">
+            <span class="g">Où</span><span><span class="code">LOC_LONG</span><span class="code">LOC_LAT</span><span class="code">RUE_ACCDN</span><span class="code">ACCDN_PRES_DE</span><span class="code">CD_CATEG_ROUTE</span><span class="code">CD_LOCLN_ACCDN</span></span>
+            <span class="g">Quand</span><span><span class="code">DT_ACCDN</span><span class="code">HEURE_ACCDN</span><span class="code">JR_SEMN_ACCDN</span></span>
+            <span class="g">Gravité</span><span><span class="code">GRAVITE</span><span class="code">NB_MORTS</span><span class="code">NB_BLESSES_GRAVES</span><span class="code">NB_VICTIMES_TOTAL</span></span>
+            <span class="g">Circonstances</span><span><span class="code">CD_GENRE_ACCDN</span><span class="code">CD_ECLRM</span><span class="code">CD_ETAT_SURFC</span><span class="code">CD_COND_METEO</span><span class="code">VITESSE_AUTOR</span></span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="right">
+      <div class="card mapcard">
+        <h3>Périmètre analysé</h3>
+        <div class="chart" id="c-perimetre"></div>
+        <div class="legende"><span><i style="background:var(--s1)"></i>19 arrondissements de la Ville de Montréal (analysés)</span><span><i style="background:var(--neutral);outline:1px solid var(--axis)"></i>villes liées (exclues)</span></div>
+        <div class="entonnoir" id="s1-filtre"></div>
+      </div>
+      <div class="card">
+        <h3>Choix et question d'analyse</h3>
+        <div class="question">Quels endroits et quelles circonstances sont associés à davantage de collisions, et aux collisions les plus graves&nbsp;?</div>
+        <p class="small">Un enjeu concret de sécurité publique, avec des données riches à la fois en <b>lieux</b> (coordonnées, rues, intersections) et en <b>circonstances</b> (heure, éclairage, chaussée, usagers). Le volume permet de croiser ces dimensions.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= Diapositive 2 ======================= -->
+<section class="slide" id="d2" aria-label="Diapositive 2 : le prétraitement">
+  <div class="slide-head">
+    <div><div class="kicker">Prétraitement</div><h2>Vérifier, corriger, enrichir : 9 traitements tracés dans Traitement.py</h2></div>
+    <div class="num">2 / 4</div>
+  </div>
+  <div class="s2">
+    <div class="col">
+      <div class="card">
+        <h3>Vérifications effectuées</h3>
+        <ul class="clean checks" id="s2-checks"></ul>
+      </div>
+      <div class="card" style="flex:1">
+        <h3>Valeurs manquantes ou « Non précisé »</h3>
+        <div class="bars" id="s2-bars"></div>
+        <p class="small muted" style="margin:10px 0 0">Gardées visibles (« Non précisé ») plutôt que supprimées : aucune ligne n'est perdue.</p>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card" style="flex:1">
+        <h3>Préparations réalisées et leur utilité</h3>
+        <ol class="clean steps" id="s2-steps"></ol>
+        <div class="resultat" id="s2-resultat"></div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card">
+        <h3>Avant / après : harmonisation des rues</h3>
+        <table class="ab" id="s2-ab"></table>
+        <div class="apres" id="s2-apres"></div>
+      </div>
+      <div class="card" style="flex:1">
+        <h3>Limites restantes</h3>
+        <ul class="clean limites" id="s2-limites"></ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= Diapositive 3 ======================= -->
+<section class="slide full" id="d3" aria-label="Diapositive 3 : l'analyse et le tableau de bord">
+  <iframe id="tdb" title="Tableau de bord des collisions routières à Montréal" srcdoc="&lt;!doctype html&gt;
+&lt;html lang=&quot;fr&quot;&gt;
+&lt;head&gt;
+&lt;meta charset=&quot;utf-8&quot;&gt;
+&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot;&gt;
+&lt;title&gt;Tableau de bord collisions&lt;/title&gt;
+&lt;link rel=&quot;preconnect&quot; href=&quot;https://fonts.googleapis.com&quot;&gt;
+&lt;link rel=&quot;preconnect&quot; href=&quot;https://fonts.gstatic.com&quot; crossorigin&gt;
+&lt;link rel=&quot;stylesheet&quot; href=&quot;https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,400..800&amp;display=swap&quot;&gt;
+&lt;script src=&quot;https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js&quot;&gt;&lt;/script&gt;
+&lt;script&gt;/* thème mémorisé appliqué avant l&#x27;affichage (évite un flash clair) */
+try { const t = localStorage.getItem(&#x27;collisions-mtl-theme&#x27;); if (t) document.documentElement.dataset.theme = t; } catch (e) {}&lt;/script&gt;
+&lt;style&gt;
+:root {
+  color-scheme: light;
+  --font: &#x27;Archivo&#x27;, &#x27;Segoe UI&#x27;, system-ui, sans-serif; --condensed: 75%; --radius: 8px;
+  --brand: #5B2ED8; --brand-strong: #4A22BF; --brand-blue: #1C91F0; --rule: #121534;
+  --page: #F6F6FB; --surface: #FFFFFF; --text: #121534; --text2: #4A4E68; --muted: #767A97;
+  --grid: #E4E5F0; --axis: #C9CBDD; --border: #E4E5F0; --neutral: #E9E9F2; --neutral2: #D9DAE7; --band: #EFEDFA;
+  --s1: #1C91F0; --s2: #5B2ED8; --s3: #A9ADC8;
+  --seq: #EEF6FE,#D2E8FC,#A6D1F9,#6FB6F5,#1C91F0,#1769D6,#1A4A9E,#121534;
+  --heat: rgba(28,145,240,0),#A6D1F9,#1C91F0,#1769D6,#1A3A7A;
+  --accent-bg: #EFEDFA; --good: #0F7B4F; --warn: #B36B00; --s1-soft: #E8F3FE;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme=&quot;light&quot;]) {
+  color-scheme: dark;
+  --brand: #9B83F5; --brand-strong: #B7A6F8; --brand-blue: #1C91F0; --rule: #C5C8DD;
+  --page: #0F1330; --surface: #1A1F42; --text: #F4F4FA; --text2: #C5C8DD; --muted: #8C91B5;
+  --grid: #262C57; --axis: #3A4175; --border: #2C3260; --neutral: #252A52; --neutral2: #333A6B; --band: #232954;
+  --s1: #1C91F0; --s2: #7C5CF0; --s3: #4B5180;
+  --seq: #1C2248,#1A2C5F,#183C7E,#164F9F,#1563BF,#1777DB,#1C91F0,#4FA9F4;
+  --heat: rgba(28,145,240,0),#164F9F,#1777DB,#1C91F0,#4FA9F4;
+  --accent-bg: #221F55; --good: #3CCB7F; --warn: #FAB219; --s1-soft: #16284D;
+  }
+}
+:root[data-theme=&quot;dark&quot;] {
+  color-scheme: dark;
+  --brand: #9B83F5; --brand-strong: #B7A6F8; --brand-blue: #1C91F0; --rule: #C5C8DD;
+  --page: #0F1330; --surface: #1A1F42; --text: #F4F4FA; --text2: #C5C8DD; --muted: #8C91B5;
+  --grid: #262C57; --axis: #3A4175; --border: #2C3260; --neutral: #252A52; --neutral2: #333A6B; --band: #232954;
+  --s1: #1C91F0; --s2: #7C5CF0; --s3: #4B5180;
+  --seq: #1C2248,#1A2C5F,#183C7E,#164F9F,#1563BF,#1777DB,#1C91F0,#4FA9F4;
+  --heat: rgba(28,145,240,0),#164F9F,#1777DB,#1C91F0,#4FA9F4;
+  --accent-bg: #221F55; --good: #3CCB7F; --warn: #FAB219; --s1-soft: #16284D;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--page); color: var(--text); font: 14px/1.4 Archivo, &#x27;Segoe UI&#x27;, system-ui, sans-serif; overflow: hidden; }
+
+/* Diapositive 16:9 : dessinée à 1600 x 900 puis mise à l&#x27;échelle de la fenêtre */
+.board { position: absolute; left: 0; top: 0; width: 1600px; height: 900px; transform-origin: 0 0;
+  background: var(--page); padding: 18px 22px;
+  display: grid; gap: 10px 12px;
+  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-rows: 50px 86px 1fr 1fr 66px;
+  grid-template-areas: &quot;head head head&quot; &quot;kpi kpi kpi&quot; &quot;carte jh usagers&quot; &quot;inter mois facteurs&quot; &quot;constats constats constats&quot;; }
+header { grid-area: head; display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; }
+header h1 { font-size: 24px; line-height: 1.15; margin: 0; letter-spacing: -0.01em; }
+header h1 span { color: var(--text2); font-weight: 500; }
+header .meta { font-size: 12px; color: var(--muted); text-align: right; line-height: 1.35; max-width: 640px; }
+.theme-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text2); font: inherit; font-size: 12.5px; font-weight: 600; line-height: 1;
+  padding: 7px 12px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
+.theme-btn:hover { color: var(--text); border-color: var(--axis); }
+.theme-btn.icone { width: 32px; height: 32px; padding: 0; font-size: 15px; }
+header .outils { display: flex; align-items: flex-end; gap: 14px; }
+a.lien { color: var(--s1); font-weight: 600; text-decoration: none; border-bottom: 1px solid currentColor; }
+a.lien:hover { border-bottom-width: 2px; }
+.kpis { grid-area: kpi; display: grid; grid-template-columns: 1.25fr 1fr 1fr 1fr 1.15fr 1.15fr; gap: 12px; }
+.kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; position: relative; }
+.kpi .l { font-size: 12px; color: var(--text2); }
+.kpi .v { font-size: 28px; font-weight: 650; line-height: 1.15; margin-top: 2px; }
+.kpi .v small { font-size: 15px; font-weight: 500; color: var(--text2); }
+.kpi .u { font-size: 11.5px; color: var(--muted); }
+.kpi .spark { position: absolute; right: 10px; top: 8px; width: 116px; height: 68px; z-index: 2; }
+.kpi.focus .v { color: var(--s2); }
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px 6px;
+  display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.panel h3 { font-size: 14.5px; margin: 0; line-height: 1.3; }
+.panel h3 .tag { display: inline-block; font-size: 10.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
+  color: var(--text2); background: var(--band); border-radius: 4px; padding: 1px 6px; margin-right: 6px; vertical-align: 1px; }
+.panel .sub { font-size: 11.5px; color: var(--muted); margin: 1px 0 2px; }
+.panel .chart { flex: 1; min-height: 0; }
+#p-carte { grid-area: carte; } #p-inter { grid-area: inter; } #p-jh { grid-area: jh; }
+#p-mois { grid-area: mois; } #p-usagers { grid-area: usagers; } #p-facteurs { grid-area: facteurs; }
+.constats { grid-area: constats; display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.constat { background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--s2); border-radius: 8px;
+  padding: 7px 12px; font-size: 12.5px; line-height: 1.35; color: var(--text); }
+.constat b { display: block; font-size: 10.5px; letter-spacing: .05em; text-transform: uppercase; color: var(--text2); }
+
+/* Écran étroit : les panneaux s&#x27;empilent, sans mise à l&#x27;échelle (media query : indépendante du JavaScript) */
+@media (max-width: 899px) {
+  body { overflow: auto; }
+  .board { position: static; width: auto; height: auto; transform: none !important; padding: 16px;
+    grid-template-columns: 1fr; grid-template-rows: none;
+    grid-template-areas: &quot;head&quot; &quot;kpi&quot; &quot;carte&quot; &quot;inter&quot; &quot;jh&quot; &quot;mois&quot; &quot;usagers&quot; &quot;facteurs&quot; &quot;constats&quot;; }
+  header { flex-direction: column; align-items: flex-start; gap: 6px; }
+  header .meta { text-align: left; }
+  header .outils { width: 100%; justify-content: space-between; }
+  .kpis { grid-template-columns: 1fr 1fr; }
+  .kpi .spark { display: none; }
+  .panel { height: 340px; }
+  #p-carte { height: 400px; }
+  .constats { grid-template-columns: 1fr; }
+}
+
+/* ---------- Design system Pola IA (v2) : Archivo, titres condensés, filets fins, violet de marque */
+body { font-family: var(--font); font-kerning: normal; }
+h1, h2 { font-stretch: var(--condensed); font-weight: 800; letter-spacing: -0.01em; text-wrap: balance; }
+h3 { font-weight: 700; }
+:focus-visible { outline: 3px solid var(--brand); outline-offset: 3px; border-radius: 2px; }
+a.lien { color: var(--brand); font-weight: 700; border-bottom: 0; text-decoration: underline;
+  text-decoration-thickness: 1.5px; text-underline-offset: .3em; }
+a.lien:hover { color: var(--brand-strong); text-decoration-thickness: 2px; }
+.theme-btn { border: 1.5px solid var(--axis); border-radius: var(--radius); background: var(--surface); color: var(--text);
+  font-weight: 700; transition: border-color .15s ease; }
+.theme-btn:hover { border-color: var(--text); color: var(--text); }
+.marque { display: inline-flex; align-items: center; gap: 10px; color: var(--text);
+  font-stretch: var(--condensed); font-weight: 800; font-size: 22px; letter-spacing: .005em; }
+.marque svg { width: 32px; height: 32px; flex-shrink: 0; }
+.kpi, .card, .panel, .chiffre, .etape, .limites, .constat, .note, .resultat { border-radius: var(--radius); }
+.kpi .v, .chiffre .v, .entonnoir .e .v, .apres .v { font-stretch: var(--condensed); font-weight: 800;
+  font-variant-numeric: tabular-nums; letter-spacing: -0.005em; }
+
+header h1 { display: flex; align-items: center; gap: 12px; font-size: 31px; line-height: 1; }
+header h1 svg { width: 34px; height: 34px; flex-shrink: 0; }
+header h1 span { font-weight: 600; }
+.kpi { border-top: 2px solid var(--rule); }
+.kpi .v { font-size: 33px; line-height: 1.05; }
+.kpi .v small { font-stretch: 100%; }
+.kpi.focus { border-top-color: var(--brand); }
+.panel h3 { font-size: 15px; }
+.panel h3 .tag { background: transparent; border: 1px solid var(--axis); border-radius: 999px; padding: 0 8px;
+  color: var(--brand); font-weight: 700; letter-spacing: .02em; }
+.constat { border-left-color: var(--brand); }
+.constat b { color: var(--brand); letter-spacing: .04em; }
+@media (max-width: 899px) { header h1 { font-size: 26px; } }
+&lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+&lt;div class=&quot;board&quot; id=&quot;board&quot;&gt;
+  &lt;header&gt;
+    &lt;h1&gt;&lt;svg viewBox=&quot;0 0 1024 1024&quot; aria-hidden=&quot;true&quot; focusable=&quot;false&quot;&gt;&lt;defs&gt;&lt;linearGradient id=&quot;logo-pola-tdb&quot; x1=&quot;279&quot; y1=&quot;278&quot; x2=&quot;745&quot; y2=&quot;745&quot; gradientUnits=&quot;userSpaceOnUse&quot;&gt;&lt;stop offset=&quot;0&quot; stop-color=&quot;#5B2ED8&quot;/&gt;&lt;stop offset=&quot;.6&quot; stop-color=&quot;#2F6BEA&quot;/&gt;&lt;stop offset=&quot;1&quot; stop-color=&quot;#1C91F0&quot;/&gt;&lt;/linearGradient&gt;&lt;/defs&gt;&lt;path d=&quot;M574.5 157.5A360 360 0 1 0 866.5 449.5&quot; fill=&quot;none&quot; style=&quot;stroke:var(--brand)&quot; stroke-width=&quot;67&quot; stroke-linecap=&quot;round&quot;/&gt;&lt;circle cx=&quot;767&quot; cy=&quot;256&quot; r=&quot;67&quot; fill=&quot;#1C91F0&quot;/&gt;&lt;path d=&quot;M512 279L539.6 445.5L618.1 405.9L578.5 484.4L745 512L578.5 539.6L618.1 618.1L539.6 578.5L512 745L484.4 578.5L405.9 618.1L445.5 539.6L279 512L445.5 484.4L405.9 405.9L484.4 445.5Z&quot; fill=&quot;url(#logo-pola-tdb)&quot;/&gt;&lt;path d=&quot;M512 512L512 279L539.6 445.5ZM512 512L618.1 405.9L578.5 484.4ZM512 512L745 512L578.5 539.6ZM512 512L618.1 618.1L539.6 578.5ZM512 512L512 745L484.4 578.5ZM512 512L405.9 618.1L445.5 539.6ZM512 512L279 512L445.5 484.4ZM512 512L405.9 405.9L484.4 445.5Z&quot; fill=&quot;#121534&quot; fill-opacity=&quot;0.35&quot;/&gt;&lt;/svg&gt;Collisions routières à Montréal &lt;span&gt;· où, quand et dans quelles circonstances&amp;nbsp;?&lt;/span&gt;&lt;/h1&gt;
+    &lt;div class=&quot;outils&quot;&gt;&lt;div class=&quot;meta&quot; id=&quot;meta&quot;&gt;&lt;/div&gt;&lt;button class=&quot;theme-btn icone&quot; id=&quot;theme&quot; type=&quot;button&quot;&gt;&lt;/button&gt;&lt;/div&gt;
+  &lt;/header&gt;
+  &lt;div class=&quot;kpis&quot; id=&quot;kpis&quot;&gt;&lt;/div&gt;
+
+  &lt;div class=&quot;panel&quot; id=&quot;p-carte&quot;&gt;
+    &lt;h3&gt;&lt;span class=&quot;tag&quot;&gt;Où&lt;/span&gt;Le centre et l&#x27;axe Crémazie-Métropolitain dominent&lt;/h3&gt;
+    &lt;div class=&quot;sub&quot;&gt;Collisions / km² / an par arrondissement · cercles : 10 intersections les plus touchées&lt;/div&gt;
+    &lt;div class=&quot;chart&quot; id=&quot;c-carte&quot;&gt;&lt;/div&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;panel&quot; id=&quot;p-inter&quot;&gt;
+    &lt;h3&gt;&lt;span class=&quot;tag&quot;&gt;Où&lt;/span&gt;Les 10 intersections les plus touchées&lt;/h3&gt;
+    &lt;div class=&quot;sub&quot; id=&quot;sub-inter&quot;&gt;&lt;/div&gt;
+    &lt;div class=&quot;chart&quot; id=&quot;c-inter&quot;&gt;&lt;/div&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;panel&quot; id=&quot;p-jh&quot;&gt;
+    &lt;h3&gt;&lt;span class=&quot;tag&quot;&gt;Quand&lt;/span&gt;Pic en semaine, de 15 h à 17 h&lt;/h3&gt;
+    &lt;div class=&quot;sub&quot; id=&quot;sub-jh&quot;&gt;&lt;/div&gt;
+    &lt;div class=&quot;chart&quot; id=&quot;c-jh&quot;&gt;&lt;/div&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;panel&quot; id=&quot;p-mois&quot;&gt;
+    &lt;h3&gt;&lt;span class=&quot;tag&quot;&gt;Qui × quand&lt;/span&gt;Cyclistes l&#x27;été, piétons l&#x27;automne&lt;/h3&gt;
+    &lt;div class=&quot;sub&quot;&gt;Collisions avec un piéton ou un cycliste, moyenne par mois et par an&lt;/div&gt;
+    &lt;div class=&quot;chart&quot; id=&quot;c-mois&quot;&gt;&lt;/div&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;panel&quot; id=&quot;p-usagers&quot;&gt;
+    &lt;h3 id=&quot;titre-usagers&quot;&gt;&lt;span class=&quot;tag&quot;&gt;Qui&lt;/span&gt;Piétons et cyclistes&lt;/h3&gt;
+    &lt;div class=&quot;sub&quot;&gt;Part dans l&#x27;ensemble des collisions et dans les collisions mortelles ou graves (%)&lt;/div&gt;
+    &lt;div class=&quot;chart&quot; id=&quot;c-usagers&quot;&gt;&lt;/div&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;panel&quot; id=&quot;p-facteurs&quot;&gt;
+    &lt;h3&gt;&lt;span class=&quot;tag&quot;&gt;Circonstances&lt;/span&gt;Ce qui rend une collision plus grave&lt;/h3&gt;
+    &lt;div class=&quot;sub&quot; id=&quot;sub-facteurs&quot;&gt;&lt;/div&gt;
+    &lt;div class=&quot;chart&quot; id=&quot;c-facteurs&quot;&gt;&lt;/div&gt;
+  &lt;/div&gt;
+
+  &lt;div class=&quot;constats&quot; id=&quot;constats&quot;&gt;&lt;/div&gt;
+&lt;/div&gt;
+
+&lt;script&gt;
+const D = {&quot;periode&quot;:&quot;2012-2021&quot;,&quot;nb_ans&quot;:10,&quot;population&quot;:1913561,&quot;kpi&quot;:{&quot;collisions&quot;:197768,&quot;par_an&quot;:19776.8,&quot;par_1000_hab&quot;:10.335076854095584,&quot;victimes&quot;:53941,&quot;deces&quot;:234,&quot;blesses_graves&quot;:1772,&quot;kg&quot;:1859,&quot;part_intersection&quot;:0.3930362849399296,&quot;taux_moyen&quot;:9.399902916548685,&quot;vuln_part_n&quot;:0.09388778771085313,&quot;vuln_part_kg&quot;:0.5868746637977407,&quot;inter_part_n&quot;:0.38919845475506654,&quot;inter_part_kg&quot;:0.5911780527165142},&quot;geo&quot;:{&quot;type&quot;:&quot;FeatureCollection&quot;,&quot;features&quot;:[{&quot;type&quot;:&quot;Feature&quot;,&quot;properties&quot;:{&quot;name&quot;:&quot;LaSalle&quot;,&quot;type&quot;:&quot;Arrondissement&quot;},&quot;geometry&quot;:{&quot;type&quot;:&quot;Polygon&quot;,&quot;coordinates&quot;:[[[-73.6661,45.4218],[-73.65539,45.41788],[-73.64359,45.41093],[-73.63873,45.40976],[-73.63417,45.40971],[-73.61462,45.4111],[-73.60656,45.41296],[-73.59742,45.41599],[-73.5915,45.41707],[-73.57334,45.41718],[-73.5617,45.4186],[-73.54845,45.42293],[-73.5398,45.42805],[-73.61176,45.43945],[-73.61019,45.44358],[-73.60477,45.44872],[-73.60679,45.45454],[-73.61367,45.45768],[-73.6217,45.45401],[-73.62886,45.44832],[-73.63173,45.44682],[-73.64712,45.44071],[-73.65377,45.43711],[-73.66586,45.43219],[-73.6661,45.4218]]]}},{&quot;type&quot;:&quot;Feature&quot;,&quot;properties&quot;:{&quot;name&quot;:&quot;Dollard-des-Ormeaux&quot;,&quot;type&quot;:&quot;Ville liée&quot;},&quot;geometry&quot;:{&quot;type&quot;:&quot;Polygon&quot;,&quot;coordinates&quot;:[[[-73.84655,45.46257],[-73.81575,45.47834],[-73.81261,45.47522],[-73.79604,45.4831],[-73.7947,45.48173],[-73.76843,45.49445],[-73.77807,45.50087],[-73.78292,45.49929],[-73.78631,45.50142],[-73.78622,45.50199],[-73.7837,45.50324],[-73.79226,45.50517],[-73.79036,45.50395],[-73.80071,45.49901],[-73.80206,45.50031],[-73.81003,45.4968],[-73.81436,45.50129],[-73.81384,45.5016],[-73.8142,45.50199],[-73.81499,45.50193],[-73.81495,45.50274],[-73.81576,45.50262],[-73.81925,45.50618],[-73.83764,45.4977],[-73.8352,45.49453],[-73.85051,45.48674],[-73.84584,45.47951],[-73.85741,45.47366],[-73.84655,45.46257]]]}},{&quot;type&quot;:&quot;Feature&quot;,&quot;properties&quot;:{&quot;name&quot;:&quot;Côte-Saint-Luc&quot;,&quot;type&quot;:&quot;Ville liée&quot;},&quot;geometry&quot;:{&quot;type&quot;:&quot;MultiPolygon&quot;,&quot;coordinates&quot;:[[[[-73.68281,45.46318],[-73.68129,45.46215],[-73.68723,45.4554],[-73.67751,45.45273],[-73.67179,45.45269],[-73.66732,45.45757],[-73.65956,45.45458],[-73.65799,45.45594],[-73.66132,45.45722],[-73.65796,45.45953],[-73.65835,45.45982],[-73.65721,45.46012],[-73.65827,45.46145],[-73.65576,45.46295],[-73.64945,45.47038],[-73.64439,45.47394],[-73.66097,45.48115],[-73.66181,45.48024],[-73.66976,45.48371],[-73.67464,45.48196],[-73.67721,45.48369],[-73.68281,45.46318]]],[[[-73.65464,45.48513],[-73.64856,45.49187],[-73.65054,45.49268],[-73.65579,45.48688],[-73.65599,45.48442],[-73.65483,45.48391],[-73.65399,45.48484],[-73.65464,45.48513]]],[[[-73.63883,45.48344],[-73.63914,45.48309],[-73.63072,45.4793],[-73.6304,45.47965],[-73.63883,45.48344]]]]}},{&quot;type&quot;:&quot;Feature&quot;,&quot;properties&quot;:{&quot;name&quot;:&quot;Villeray-Saint-Michel-Parc-Extension&quot;,&quot;type&quot;:&quot;Arrondissement&quot;},&quot;geometry&quot;:{&quot;type&quot;:&quot;Polygon&quot;,&quot;coordinates&quot;:[[[-73.62078,45.52365],[-73.61707,45.52768],[-73.61693,45.52861],[-73.6182,45.53032],[-73.62153,45.53112],[-73.61418,45.5386],[-73.61227,45.5422],[-73.60706,45.54794],[-73.60354,45.54636],[-73.58629,45.56615],[-73.60158,45.57275],[-73.60054,45.57402],[-73.60234,45.57427],[-73.62676,45.58547],[-73.632,45.57962],[-73.63291,45.58002],[-73.63361,45.57925],[-73.64536,45.56478],[-73.62174,45.5545],[-73.6286,45.55093],[-73.63376,45.54965],[-73.63618,45.54833],[-73.64038,45.5435],[-73.64862,45.53084],[-73.62277,45.52335],[-73.62215,45.52402],[-73.62078,45.52365]]]}},{&quot;type&quot;:&quot;Feature&quot;,&quot;properties&quot;:{&quot;name&quot;:&quot;Rosemont-La Petite-Patrie&quot;,&quot;type&quot;:&quot;Arrondissement&quot;},&quot;geometry&quot;:{&quot;type&quot;:&quot;Polygon&quot;,&quot;coordinates&quot;:[[[-73.5685,45.58144],[-73.57065,45.58147],[-73.57102,45.58092],[-73.57397,45.58193],[-73.57721,45.57898],[-73.57812,45.57807],[-73.57726,45.57767],[-73.58711,45.56641],[-73.58629,45.56615],[-73.60239,45.54758],[-73.60354,45.54636],[-73.60706,45.54794],[-73.61227,45.5422],[-73.61418,45.5386],[-73.62153,45.53112],[-73.61811,45.53027],[-73.61704,45.52909],[-73.61707,45.52768],[-73.61242,45.52562],[-73.60753,45.52813],[-73.60074,45.52856],[-73.59683,45.52979],[-73.58525,45.53923],[-73.58123,45.5411],[-73.57642,45.5416],[-73.55923,45.53992],[-73.55532,45.54736],[-73.55429,45.55685],[-73.55451,45.5651],[-73.54899,45.57346],[-73.55579,45.57575],[-73.55866,45.57818],[-73.5685,45.58144]]]}},{&quot;type&quot;:&quot;Feature&quot;,&quot;properties&quot;:{&quot;name&quot;:&quot;Hampstead&quot;,&quot;type&quot;:&quot;Ville liée&quot;},&quot;geometry&quot;:{&quot;type&quot;:&quot;Polygon&quot;,&quot;coordinates&quot;:[[[-73.64446,45.47397],[-73.63961,45.4768],[-73.63567,45.47697],[-73.62991,45.4784],[-73.63117,45.47897],[-73.63082,45.47935],[-73.63914,45.48309],[-73.63883,45.48344],[-73.65116,45.48898],[-73.65464,45.48513],[-73.65399,45.48484],[-73.65483,45.48391],[-73.65599,45.48442],[-73.65596,45.47896],[-73.64446,45.47397]]]}},{&quot;type&quot;:&quot;Feature&quot;,&quot;properties&quot;:{&quot;name&quot;:&quot;Senneville&quot;,&quot;type&quot;:&quot;Ville liée&quot;},&quot;geometry&quot;:{&quot;type&quot;:&quot;Polygon&quot;,&quot;coordinates&quot;:[[[-73.9249,45.4406],[-73.93702,45.45096],[-73.97435,45.46643],[-73.98224,45.46246],[-73.9966,45.45749],[-73.99046,45.4454],[-73.98702,45.43652],[-73.98207,45.41679],[-73.98073,45.41521],[-73.97687,45.4132],[-73.96309,45.40894],[-73.96117,45.40758],[-73.96064,45.4058],[-73.95677,45.40971],[-73.95473,45.4079],[-73.94953,45.41387],[-73.95019,45.41722],[-73.95559,45.42324],[-73.95661,45.42589],[-73.95937,45.4271],[-73.95156,45.43595],[-73.94573,45.4331],[-73.94791,45.43593],[-73.9468,45.43638],[-73.94605,45.43523],[-73.94369,45.43626],[-73.9421,45.43796],[-73.93948,45.43669],[-73.93757,45.43729],[-73.93702,45.43671],[-73.93078,45.43871],[-73.93156,45.4399],[-73.92745,45.4412],[-73.92667,45.44001],[-73.9249,45.4406]]]}},{&quot;type&quot;:&quot;Feature&quot;,&quot;properties&quot;:{&quot;name&quot;:&quot;Le Plateau-Mont-Royal&quot;,&quot;type&quot;:&quot;Arrondissement&quot;},&quot;geometry&quot;:{&quot;type&quot;:&quot;Polygon&quot;,&quot;coordinates&quot;:[[[-73.59027,45.51578],[-73.58937,45.51679],[-73.57814,45.51164],[-73.58014,45.5082],[-73.57349,45.50497],[-73.57104,45.50877],[-73.56558,45.52108],[-73.56543,45.52314],[-73.56139,45.53584],[-73.55923,45.53992],[-73.57642,45.5416],[-73.58123,45.5411],[-73.58525,45.53923],[-73.59683,45.52979],[-73.60074,45.52856],[-73.60753,45.52813],[-73.61242,45.52562],[-73.59027,45.51578]]]}},{&quot;type&quot;:&quot;Feature&quot;,&quot;properties&quot;:{&quot;name&quot;:&quot;Sainte-Anne-de-Bellevue&quot;,&quot;type&quot;:&quot;Ville liée&quot;},&quot;geometry&quot;:{&quot;type&quot;:&quot;Polygon&quot;,&quot;coordinates&quot;:[[[-73.93359,45.39878],[-73.9337,45.40514],[-73.93149,45.41999],[-73.90128,45.43512],[-73.90288,45.4401],[-73.90441,45.4405],[-73.90554,45.44479],[-73.90414,45.44503],[-73.90435,45.44678],[-73.90556,45.44843],[-73.9231,45.44201],[-73.92283,45.44163],[-73.92657,45.44003],[-73.92745,45.4412],[-73.93156,45.4399],[-73.93078,45.43871],[-73.93702,45.43671],[-73.93757,45.43729],[-73.93948,45.43669],[-73.9421,45.43796],[-73.94369,45.43626],[-73.94605,45.43523],[-73.9468,45.43638],[-73.94791,45.43593],[-73.94573,45.4331],[-73.95156,45.43595],[-73.95937,45.4271],[-73.95661,45.42589],[-73.95559,45.42324],[-73.95019,45.41722],[-73.94953,45.41387],[-73.95473,45.4079],[-73.95677,45.40971],[-73.96064,45.4058],[-73.96041,45.40484],[-73.95026,45.40129],[-73.93359,45.39878]]]}},{&quot;type&quot;:&quot;Feature&quot;,&quot;properties&quot;:{&quot;name&quot;:&quot;Montréal-Ouest&quot;,&quot;type&quot;:&quot;Ville liée&quot;},&quot;geometry&quot;:{&quot;type&quot;:&quot;Polygon&quot;,&quot;coordinates&quot;:[[[-73.65796,45.45953],[-73.66132,45.45722],[-73.65799,45.45594],[-73.65956,45.45458],[-73.66732,45.45757],[-73.66817,45.45655],[-73.64481,45.4476],[-73.64314,45.44831],[-73.63881,45.44669],[-73.63197,45.44951],[-73.65796,45.45953]]]}},{&quot;type&quot;:&quot;Feature&quot;,&quot;properties&quot;:{&quot;name&quot;:&quot;Côte-des-Neiges-Notre-Dame-de-Grâce&quot;,&quot;type&quot;:&quot;Arrondissement&quot;},&quot;geometry&quot;:{&quot;type&quot;:&quot;Polygon&quot;,&quot;coordinates&quot;:[[[-73.6304,45.47965],[-73.63117,45.47897],[-73.62992,45.47837],[-73.63567,45.47697],[-73.63961,45.4768],[-73.64592,45.47328],[-73.64945,45.47038],[-73.65035,45.46873],[-73.65221,45.46763],[-73.65576,45.46295],[-73.65827,45.46145],[-73.6572,45.46014],[-73.65844,45.45971],[-73.6353,45.45078],[-73.63146,45.45276],[-73.6262,45.45749],[-73.61996,45.46175],[-73.61161,45.46476],[-73.60259,45.46905],[-73.59648,45.47332],[-73.59513,45.47645],[-73.59847,45.4741],[-73.61438,45.48062],[-73.61238,45.48261],[-73.61722,45.48479],[-73.61529,45.48679],[-73.61842,45.48821],[-73.61841,45.48898],[-73.61476,45.49303],[-73.61161,45.49171],[-73.6094,45.49405],[-73.60839,45.49367],[-73.60684,45.49527],[-73.60547,45.4949],[-73.59912,45.50086],[-73.594,45.50353],[-73.60226,45.5068],[-73.6033,45.50566],[-73.61305,45.51046],[-73.61826,45.5047],[-73.61895,45.50511],[-73.61604,45.50836],[-73.61792,45.50919],[-73.61693,45.51028],[-73.61888,45.51114],[-73.61764,45.51251],[-73.62667,45.51656],[-73.6289,45.51405],[-73.63464,45.51565],[-73.63589,45.51418],[-73.63665,45.5144],[-73.64167,45.50754],[-73.64224,45.50546],[-73.64573,45.5016],[-73.6516,45.50431],[-73.65639,45.50372],[-73.65997,45.5047],[-73.66058,45.50243],[-73.66245,45.50221],[-73.66175,45.49922],[-73.66372,45.49911],[-73.65618,45.49433],[-73.66586,45.48676],[-73.66804,45.48681],[-73.67513,45.49127],[-73.67721,45.48369],[-73.67464,45.48196],[-73.66976,45.48371],[-73.66181,45.48024],[-73.66097,45.48115],[-73.65596,45.47896],[-73.65579,45.48688],[-73.65054,45.49268],[-73.64856,45.49187],[-73.65116,45.48898],[-73.6304,45.47965]]]}},{&quot;type&quot;:&quot;Feature&quot;,&quot;properties&quot;:{&quot;name&quot;:&quot;L&#x27;Île-Bizard-Sainte-Geneviève&quot;,&quot;type&quot;:&quot;Arrondissement&quot;},&quot;geometry&quot;:{&quot;type&quot;:&quot;Polygon&quot;,&quot;coordinates&quot;:[[[-73.85318,45.51149],[-73.8561,45.51341],[-73.85658,45.51507],[-73.86175,45.51754],[-73.86357,45.51998],[-73.87833,45.52061],[-73.88315,45.52218],[-73.89008,45.52201],[-73.89239,45.52279],[-73.89614,45.52555],[-73.90769,45.52228],[-73.91048,45.52097],[-73.91944,45.51374],[-73.93337,45.50755],[-73.95363,45.48851],[-73.96743,45.47157],[-73.97435,45.46643],[-73.93589,45.47481],[-73.93301,45.47444],[-73.9309,45.47568],[-73.92501,45.47542],[-73.92094,45.47205],[-73.91962,45.46982],[-73.91815,45.469],[-73.91723,45.46605],[-73.91512,45.46425],[-73.90121,45.46598],[-73.89469,45.46944],[-73.88853,45.47056],[-73.88562,45.47317],[-73.882,45.47525],[-73.87829,45.47048],[-73.87121,45.4733],[-73.87296,45.47561],[-73.85876,45.48731],[-73.86018,45.48987],[-73.86131,45.49009],[-73.86074,45.49105],[-73.86107,45.49178],[-73.85715,45.49661],[-73.85783,45.4978],[-73.86072,45.49989],[-73.86117,45.50105],[-73.85841,45.50437],[-73.85874,45.50751],[-73.85509,45.50938],[-73.85318,45.51149]]]}},{&quot;type&quot;:&quot;Feature&quot;,&quot;properties&quot;:{&quot;name&quot;:&quot;Beaconsfield&quot;,&quot;type&quot;:&quot;Ville liée&quot;},&quot;geometry&quot;:{&quot;type&quot;:&quot;Polygon&quot;,&quot;coordinates&quot;:[[[-73.81573,45.39257],[-73.83181,45.4286],[-73.83833,45.44545],[-73.85204,45.44553],[-73.86485,45.43905],[-73.86851,45.44286],[-73.87159,45.44134],[-73.8728,45.44256],[-73.87686,45.44145],[-73.87609,45.43848],[-73.87874,45.43817],[-73.87983,45.43976],[-73.8819,45.43884],[-73.88114,45.43669],[-73.88324,45.43614],[-73.8837,45.43742],[-73.88519,45.43747],[-73.89352,45.43539],[-73.89392,45.4366],[-73.90132,45.4353],[-73.89567,45.41444],[-73.89344,45.41024],[-73.88622,45.40989],[-73.87913,45.40846],[-73.85621,45.40126],[-73.84501,45.39671],[-73.82218,45.3854],[-73.81573,45.39257]]]}},{&quot;type&quot;:&quot;Feature&quot;,&quot;properties&quot;:{&quot;name&quot;:&quot;Anjou&quot;,&quot;type&quot;:&quot;Arrondissement&quot;},&quot;geometry&quot;:{&quot;type&quot;:&quot;Polygon&quot;,&quot;coordinates&quot;:[[[-73.56834,45.63421],[-73.59601,45.61546],[-73.60232,45.6126],[-73.60166,45.61197],[-73.60314,45.61113],[-73.5771,45.59978],[-73.57731,45.59937],[-73.54895,45.59031],[-73.54646,45.59399],[-73.54815,45.59457],[-73.54731,45.59542],[-73.54581,45.59489],[-73.54385,45.59809],[-73.54483,45.59955],[-73.54448,45.60065],[-73.54525,45.6011],[-73.54473,45.60191],[-73.5407,45.60068],[-73.5398,45.60181],[-73.54295,45.6032],[-73.54218,45.60418],[-73.53659,45.60214],[-73.53652,45.60263],[-73.53755,45.60518],[-73.54158,45.60693],[-73.54083,45.60784],[-73.54157,45.60816],[-73.54108,45.60951],[-73.54534,45.61074],[-73.54459,45.6122],[-73.54632,45.6127],[-73.5441,45.61505],[-73.53787,45.61391],[-73.5355,45.6199],[-73.56834,45.63421]]]}},{&quot;type&quot;:&quot;Feature&quot;,&quot;properties&quot;:{&quot;name&quot;:&quot;Verdun&quot;,&quot;type&quot;:&quot;Arrondissement&quot;},&quot;geometry&quot;:{&quot;type&quot;:&quot;Polygon&quot;,&quot;coordinates&quot;:[[[-73.5398,45.42805],[-73.53347,45.43315],[-73.5297,45.43715],[-73.52603,45.44229],[-73.52322,45.44788],[-73.52036,45.45649],[-73.51881,45.46448],[-73.5194,45.46796],[-73.52167,45.47324],[-73.5349,45.47624],[-73.53891,45.47653],[-73.54206,45.47535],[-73.55088,45.46976],[-73.55382,45.46867],[-73.56848,45.47439],[-73.5723,45.47431],[-73.5714,45.47254],[-73.57227,45.4665],[-73.57608,45.46653],[-73.57597,45.46773],[-73.57746,45.4678],[-73.57876,45.46758],[-73.57886,45.46648],[-73.58073,45.46656],[-73.58102,45.46347],[-73.5803,45.45929],[-73.5816,45.4552],[-73.5894,45.44797],[-73.59054,45.44779],[-73.59943,45.4375],[-73.5398,45.42805]]]}},{&quot;type&quot;:&quot;Feature&quot;,&quot;properties&quot;:{&quot;name&quot;:&quot;Le Sud-Ouest&quot;,&quot;type&quot;:&quot;Arrondissement&quot;},&quot;geometry&quot;:{&quot;type&quot;:&quot;Polygon&quot;,&quot;coordinates&quot;:[[[-73.58154,45.48674],[-73.58061,45.48557],[-73.58512,45.48225],[-73.58664,45.48236],[-73.59513,45.47645],[-73.59648,45.47332],[-73.60259,45.46905],[-73.61161,45.46476],[-73.61996,45.46175],[-73.6262,45.45749],[-73.63146,45.45276],[-73.6353,45.45078],[-73.62886,45.44832],[-73.62177,45.45397],[-73.61367,45.45768],[-73.60679,45.45454],[-73.60477,45.44872],[-73.61019,45.44358],[-73.61176,45.43945],[-73.59943,45.4375],[-73.59054,45.44779],[-73.5894,45.44797],[-73.5816,45.4552],[-73.5803,45.45929],[-73.58102,45.46347],[-73.58073,45.46656],[-73.57886,45.46648],[-73.57876,45.46758],[-73.57746,45.4678],[-73.57597,45.46773],[-73.57608,45.46653],[-73.57227,45.4665],[-73.5714,45.47254],[-73.5723,45.47431],[-73.56848,45.47439],[-73.55382,45.46867],[-73.55088,45.46976],[-73.54206,45.47535],[-73.53891,45.47653],[-73.5349,45.47624],[-73.52167,45.47324],[-73.52954,45.49157],[-73.53987,45.48807],[-73.54947,45.49006],[-73.55281,45.4917],[-73.55537,45.49572],[-73.56138,45.4983],[-73.5672,45.4901],[-73.57306,45.4929],[-73.58154,45.48674]]]}},{&quot;type&quot;:&quot;Feature&quot;,&quot;properties&quot;:{&quot;name&quot;:&quot;Mercier-Hochelaga-Maisonneuve&quot;,&quot;type&quot;:&quot;Arrondissement&quot;},&quot;geometry&quot;:{&quot;type&quot;:&quot;Polygon&quot;,&quot;coordinates&quot;:[[[-73.5685,45.58144],[-73.55866,45.57818],[-73.55579,45.57575],[-73.54899,45.57346],[-73.55451,45.5651],[-73.55429,45.55685],[-73.55532,45.54736],[-73.55923,45.53992],[-73.54868,45.53862],[-73.54454,45.53407],[-73.54329,45.53182],[-73.5406,45.53131],[-73.53011,45.53479],[-73.51314,45.55229],[-73.52201,45.55519],[-73.51858,45.55867],[-73.5191,45.55892],[-73.52084,45.55715],[-73.52172,45.55762],[-73.52064,45.56038],[-73.52361,45.55678],[-73.52532,45.55714],[-73.51807,45.56614],[-73.51549,45.56751],[-73.51594,45.56766],[-73.5156,45.5683],[-73.51751,45.56906],[-73.51383,45.57098],[-73.50918,45.57577],[-73.50591,45.58053],[-73.50464,45.584],[-73.50568,45.58446],[-73.50393,45.58774],[-73.50556,45.59206],[-73.50688,45.59184],[-73.5073,45.59268],[-73.50948,45.60077],[-73.50885,45.60564],[-73.50688,45.61065],[-73.53719,45.61584],[-73.53787,45.61391],[-73.5441,45.61505],[-73.54632,45.6127],[-73.54459,45.6122],[-73.54534,45.61074],[-73.54108,45.60951],[-73.54157,45.60816],[-73.54083,45.60784],[-73.54158,45.60693],[-73.53755,45.60518],[-73.53659,45.60214],[-73.54218,45.60418],[-73.54295,45.6032],[-73.5398,45.60181],[-73.5407,45.60068],[-73.54473,45.60191],[-73.54525,45.6011],[-73.54448,45.60065],[-73.54483,45.59955],[-73.54385,45.59809],[-73.54581,45.59489],[-73.54731,45.59542],[-73.54815,45.59457],[-73.54646,45.59399],[-73.54895,45.59031],[-73.56941,45.59714],[-73.56845,45.59181],[-73.56642,45.58842],[-73.56422,45.58724],[-73.56395,45.58499],[-73.56616,45.58426],[-73.56478,45.583],[-73.5685,45.58144]]]}},{&quot;type&quot;:&quot;Feature&quot;,&quot;properties&quot;:{&quot;name&quot;:&quot;Montréal-Est&quot;,&quot;type&quot;:&quot;Ville liée&quot;},&quot;geometry&quot;:{&quot;type&quot;:&quot;Polygon&quot;,&quot;coordinates&quot;:[[[-73.56834,45.63421],[-73.5355,45.6199],[-73.53719,45.61584],[-73.49946,45.60937],[-73.49665,45.61635],[-73.49486,45.61887],[-73.48945,45.62393],[-73.48404,45.63169],[-73.52141,45.63769],[-73.54485,45.64839],[-73.55452,45.64324],[-73.56834,45.63421]]]}},{&quot;type&quot;:&quot;Feature&quot;,&quot;properties&quot;:{&quot;name&quot;:&quot;Lachine&quot;,&quot;type&quot;:&quot;Arrondissement&quot;},&quot;geometry&quot;:{&quot;type&quot;:&quot;Polygon&quot;,&quot;coordinates&quot;:[[[-73.6661,45.4218],[-73.66586,45.43219],[-73.65377,45.43711],[-73.64712,45.44071],[-73.63244,45.4465],[-73.62914,45.44842],[-73.63197,45.44951],[-73.63881,45.44669],[-73.64314,45.44831],[-73.64481,45.4476],[-73.66817,45.45655],[-73.67179,45.45269],[-73.67751,45.45273],[-73.68723,45.4554],[-73.68129,45.46215],[-73.6933,45.47033],[-73.69486,45.46466],[-73.70793,45.47346],[-73.72481,45.46094],[-73.72079,45.44885],[-73.7223,45.44888],[-73.7193,45.43943],[-73.72003,45.43897],[-73.72081,45.43933],[-73.72085,45.43853],[-73.71584,45.42227],[-73.68698,45.42315],[-73.67181,45.42257],[-73.6661,45.4218]]]}},{&quot;type&quot;:&quot;Feature&quot;,&quot;properties&quot;:{&quot;name&quot;:&quot;Saint-Léonard&quot;,&quot;type&quot;:&quot;Arrondissement&quot;},&quot;geometry&quot;:{&quot;type&quot;:&quot;Polygon&quot;,&quot;coordinates&quot;:[[[-73.5685,45.58144],[-73.56478,45.583],[-73.56616,45.58426],[-73.56395,45.58499],[-73.56422,45.58724],[-73.56642,45.58842],[-73.56845,45.59181],[-73.56902,45.59354],[-73.56868,45.59488],[-73.5697,45.5966],[-73.57732,45.59937],[-73.5771,45.59978],[-73.60314,45.61113],[-73.60403,45.61065],[-73.60352,45.61017],[-73.60476,45.6095],[-73.60608,45.61075],[-73.60914,45.60818],[-73.62961,45.58382],[-73.62882,45.58325],[-73.62676,45.58547],[-73.62424,45.58464],[-73.60234,45.57427],[-73.60054,45.57402],[-73.60158,45.57275],[-73.58714,45.56637],[-73.57726,45.57767],[-73.57812,45.57807],[-73.57397,45.58193],[-73.57102,45.58092],[-73.57065,45.58147],[-73.5685,45.58144]]]}},{&quot;type&quot;:&quot;Feature&quot;,&quot;properties&quot;:{&quot;name&quot;:&quot;Montréal-Nord&quot;,&quot;type&quot;:&quot;Arrondissement&quot;},&quot;geometry&quot;:{&quot;type&quot;:&quot;Polygon&quot;,&quot;coordinates&quot;:[[[-73.60403,45.61065],[-73.60166,45.61197],[-73.62464,45.63368],[-73.63043,45.6286],[-73.63425,45.62376],[-73.63832,45.61743],[-73.63999,45.61154],[-73.64523,45.60099],[-73.65067,45.59583],[-73.65847,45.58512],[-73.63651,45.576],[-73.63291,45.58002],[-73.632,45.57962],[-73.62951,45.58238],[-73.62882,45.58325],[-73.62961,45.58382],[-73.60921,45.6081],[-73.60608,45.61075],[-73.60476,45.6095],[-73.60352,45.61017],[-73.60403,45.61065]]]}},{&quot;type&quot;:&quot;Feature&quot;,&quot;properties&quot;:{&quot;name&quot;:&quot;Outremont&quot;,&quot;type&quot;:&quot;Arrondissement&quot;},&quot;geometry&quot;:{&quot;type&quot;:&quot;Polygon&quot;,&quot;coordinates&quot;:[[[-73.59027,45.51578],[-73.61728,45.52778],[-73.62667,45.51656],[-73.61764,45.51251],[-73.61888,45.51114],[-73.61693,45.51028],[-73.61792,45.50919],[-73.61604,45.50836],[-73.61895,45.50511],[-73.61826,45.5047],[-73.61305,45.51046],[-73.6033,45.50566],[-73.60226,45.5068],[-73.59575,45.50433],[-73.59153,45.50813],[-73.5942,45.51018],[-73.59394,45.51078],[-73.59671,45.51158],[-73.59694,45.51304],[-73.5989,45.51311],[-73.59737,45.51445],[-73.5916,45.51451],[-73.59027,45.51578]]]}},{&quot;type&quot;:&quot;Feature&quot;,&quot;properties&quot;:{&quot;name&quot;:&quot;L&#x27;Île-Dorval&quot;,&quot;type&quot;:&quot;Ville liée&quot;},&quot;geometry&quot;:{&quot;type&quot;:&quot;Polygon&quot;,&quot;coordinates&quot;:[[[-73.74403,45.43375],[-73.74626,45.43258],[-73.74573,45.43164],[-73.7399,45.43059],[-73.73756,45.43224],[-73.73705,45.43341],[-73.74403,45.43375]]]}},{&quot;type&quot;:&quot;Feature&quot;,&quot;properties&quot;:{&quot;name&quot;:&quot;Mont-Royal&quot;,&quot;type&quot;:&quot;Ville liée&quot;},&quot;geometry&quot;:{&quot;type&quot;:&quot;Polygon&quot;,&quot;coordinates&quot;:[[[-73.67721,45.48369],[-73.67513,45.49127],[-73.66804,45.48681],[-73.66586,45.48676],[-73.65618,45.49433],[-73.66372,45.49911],[-73.66175,45.49922],[-73.66245,45.50221],[-73.66058,45.50243],[-73.65997,45.5047],[-73.65639,45.50372],[-73.6516,45.50431],[-73.64573,45.5016],[-73.64224,45.50546],[-73.64167,45.50754],[-73.63665,45.5144],[-73.63589,45.51418],[-73.63464,45.51565],[-73.6289,45.51405],[-73.62078,45.52365],[-73.62215,45.52402],[-73.62277,45.52335],[-73.64819,45.53072],[-73.66464,45.50443],[-73.68119,45.49126],[-73.68584,45.48946],[-73.67721,45.48369]]]}},{&quot;type&quot;:&quot;Feature&quot;,&quot;properties&quot;:{&quot;name&quot;:&quot;Pointe-Claire&quot;,&quot;type&quot;:&quot;Ville liée&quot;},&quot;geometry&quot;:{&quot;type&quot;:&quot;Polygon&quot;,&quot;coordinates&quot;:[[[-73.81573,45.39257],[-73.80407,45.40257],[-73.78968,45.41149],[-73.77848,45.41632],[-73.76847,45.41859],[-73.78228,45.45445],[-73.78002,45.45487],[-73.78332,45.46376],[-73.78462,45.46508],[-73.78029,45.46716],[-73.79604,45.4831],[-73.81261,45.47522],[-73.81575,45.47834],[-73.84655,45.46257],[-73.83386,45.44973],[-73.83616,45.44975],[-73.83213,45.44538],[-73.83833,45.44545],[-73.83181,45.4286],[-73.81573,45.39257]]]}},{&quot;type&quot;:&quot;Feature&quot;,&quot;properties&quot;:{&quot;name&quot;:&quot;Dorval&quot;,&quot;type&quot;:&quot;Ville liée&quot;},&quot;geometry&quot;:{&quot;type&quot;:&quot;Polygon&quot;,&quot;coordinates&quot;:[[[-73.71584,45.42227],[-73.72085,45.43853],[-73.72081,45.43933],[-73.72003,45.43897],[-73.7193,45.43943],[-73.7223,45.44888],[-73.72079,45.44885],[-73.72481,45.46094],[-73.70793,45.47346],[-73.72247,45.48275],[-73.75075,45.4606],[-73.76276,45.46825],[-73.76236,45.46856],[-73.76839,45.47496],[-73.76616,45.47676],[-73.7742,45.48181],[-73.7681,45.48476],[-73.768,45.48542],[-73.76612,45.48664],[-73.76704,45.48917],[-73.76442,45.49039],[-73.76843,45.49445],[-73.79457,45.48179],[-73.78029,45.46716],[-73.78462,45.46508],[-73.78332,45.46376],[-73.78002,45.45487],[-73.78228,45.45445],[-73.76847,45.41859],[-73.71584,45.42227]],[[-73.74626,45.43258],[-73.74403,45.43375],[-73.73705,45.43341],[-73.73756,45.43224],[-73.7399,45.43059],[-73.74573,45.43164],[-73.74626,45.43258]]]}},{&quot;type&quot;:&quot;Feature&quot;,&quot;properties&quot;:{&quot;name&quot;:&quot;Pierrefonds-Roxboro&quot;,&quot;type&quot;:&quot;Arrondissement&quot;},&quot;geometry&quot;:{&quot;type&quot;:&quot;Polygon&quot;,&quot;coordinates&quot;:[[[-73.90435,45.44678],[-73.90234,45.4475],[-73.90147,45.44635],[-73.89808,45.44754],[-73.89359,45.44653],[-73.88836,45.44952],[-73.88467,45.45248],[-73.8814,45.45265],[-73.86579,45.46011],[-73.86706,45.4614],[-73.85993,45.46558],[-73.86041,45.466],[-73.85456,45.4706],[-73.85741,45.47366],[-73.84584,45.47951],[-73.85051,45.48674],[-73.8352,45.49453],[-73.83764,45.4977],[-73.81925,45.50618],[-73.81576,45.50262],[-73.81495,45.50274],[-73.81499,45.50193],[-73.8142,45.50199],[-73.81384,45.5016],[-73.81436,45.50129],[-73.81003,45.4968],[-73.80206,45.50031],[-73.80071,45.49901],[-73.79036,45.50395],[-73.79226,45.50517],[-73.7837,45.50324],[-73.78622,45.50199],[-73.78631,45.50142],[-73.78292,45.49929],[-73.77818,45.5009],[-73.77362,45.4982],[-73.77168,45.49911],[-73.77388,45.50051],[-73.77091,45.50147],[-73.77253,45.50251],[-73.76925,45.50397],[-73.76724,45.5027],[-73.76391,45.50341],[-73.76097,45.50155],[-73.75949,45.5027],[-73.75831,45.50199],[-73.75174,45.50431],[-73.76369,45.51191],[-73.77149,45.51133],[-73.79356,45.51226],[-73.79585,45.51274],[-73.79963,45.51533],[-73.81065,45.51774],[-73.82015,45.5159],[-73.83026,45.51872],[-73.84437,45.51856],[-73.84732,45.51669],[-73.8505,45.51258],[-73.85318,45.51149],[-73.85509,45.50938],[-73.85874,45.50751],[-73.85841,45.50437],[-73.86117,45.50105],[-73.86072,45.49989],[-73.85783,45.4978],[-73.85715,45.49661],[-73.86107,45.49178],[-73.86074,45.49105],[-73.86132,45.49012],[-73.86018,45.48987],[-73.85876,45.48731],[-73.87296,45.47561],[-73.87121,45.4733],[-73.87617,45.47128],[-73.87829,45.47048],[-73.882,45.47525],[-73.88562,45.47317],[-73.88853,45.47056],[-73.89469,45.46944],[-73.90121,45.46598],[-73.91512,45.46425],[-73.91723,45.46605],[-73.91815,45.469],[-73.91962,45.46982],[-73.92094,45.47205],[-73.92501,45.47542],[-73.9309,45.47568],[-73.93301,45.47444],[-73.93589,45.47481],[-73.97435,45.46643],[-73.93702,45.45096],[-73.9249,45.4406],[-73.92283,45.44163],[-73.9231,45.44201],[-73.90796,45.44772],[-73.90556,45.44843],[-73.90435,45.44678]]]}},{&quot;type&quot;:&quot;Feature&quot;,&quot;properties&quot;:{&quot;name&quot;:&quot;Rivière-des-Prairies-Pointe-aux-Trembles&quot;,&quot;type&quot;:&quot;Arrondissement&quot;},&quot;geometry&quot;:{&quot;type&quot;:&quot;Polygon&quot;,&quot;coordinates&quot;:[[[-73.59601,45.61546],[-73.55452,45.64324],[-73.54485,45.64839],[-73.52141,45.63769],[-73.48404,45.63169],[-73.47868,45.63784],[-73.47761,45.64071],[-73.47731,45.64391],[-73.47829,45.64821],[-73.48291,45.65486],[-73.48578,45.66254],[-73.48659,45.66805],[-73.48618,45.68262],[-73.48439,45.68711],[-73.47932,45.69344],[-73.47744,45.69896],[-73.47448,45.70039],[-73.47478,45.70162],[-73.47387,45.70492],[-73.47456,45.70681],[-73.47535,45.70758],[-73.48094,45.70467],[-73.48892,45.70234],[-73.49078,45.70266],[-73.49294,45.70497],[-73.49441,45.70524],[-73.51666,45.70064],[-73.52148,45.69887],[-73.52515,45.69619],[-73.52665,45.69427],[-73.53101,45.6853],[-73.53866,45.6788],[-73.54243,45.67679],[-73.55209,45.67374],[-73.5659,45.66505],[-73.58479,45.65673],[-73.60097,45.64816],[-73.60877,45.64541],[-73.62464,45.63368],[-73.60232,45.6126],[-73.59601,45.61546]]]}},{&quot;type&quot;:&quot;Feature&quot;,&quot;properties&quot;:{&quot;name&quot;:&quot;Ahuntsic-Cartierville&quot;,&quot;type&quot;:&quot;Arrondissement&quot;},&quot;geometry&quot;:{&quot;type&quot;:&quot;Polygon&quot;,&quot;coordinates&quot;:[[[-73.6543,45.58363],[-73.65552,45.58157],[-73.6599,45.57862],[-73.66073,45.57751],[-73.66116,45.575],[-73.66183,45.5755],[-73.66165,45.57728],[-73.66061,45.57927],[-73.65968,45.58044],[-73.65759,45.58128],[-73.65681,45.58247],[-73.66054,45.58058],[-73.66578,45.57437],[-73.66604,45.57364],[-73.66481,45.57278],[-73.66394,45.57298],[-73.66241,45.57499],[-73.66111,45.57472],[-73.66264,45.56893],[-73.66359,45.56795],[-73.66344,45.56545],[-73.66435,45.56434],[-73.66737,45.56341],[-73.67192,45.56016],[-73.67333,45.5583],[-73.67421,45.55528],[-73.6791,45.55014],[-73.67926,45.54868],[-73.67993,45.54941],[-73.68389,45.54879],[-73.68605,45.5493],[-73.68866,45.54766],[-73.70059,45.54661],[-73.7024,45.54564],[-73.70249,45.54473],[-73.70692,45.54371],[-73.70786,45.54229],[-73.70927,45.54318],[-73.71332,45.53988],[-73.71613,45.53869],[-73.72129,45.53793],[-73.72979,45.5322],[-73.73812,45.5296],[-73.74125,45.52745],[-73.74663,45.5204],[-73.74868,45.51933],[-73.75358,45.51894],[-73.75588,45.51814],[-73.76032,45.51386],[-73.76369,45.51191],[-73.75517,45.50649],[-73.72851,45.51611],[-73.7359,45.52073],[-73.73174,45.52367],[-73.72806,45.52135],[-73.72169,45.52675],[-73.71852,45.52474],[-73.7173,45.52569],[-73.71463,45.52399],[-73.71309,45.52516],[-73.70921,45.52306],[-73.69477,45.52818],[-73.6871,45.52867],[-73.68498,45.53016],[-73.67359,45.53236],[-73.66987,45.53187],[-73.65075,45.5263],[-73.64819,45.53072],[-73.64862,45.53084],[-73.64079,45.54291],[-73.63643,45.54809],[-73.634,45.54956],[-73.62854,45.55096],[-73.62174,45.5545],[-73.64536,45.56478],[-73.63624,45.57589],[-73.6543,45.58363]]]}},{&quot;type&quot;:&quot;Feature&quot;,&quot;properties&quot;:{&quot;name&quot;:&quot;Saint-Laurent&quot;,&quot;type&quot;:&quot;Arrondissement&quot;},&quot;geometry&quot;:{&quot;type&quot;:&quot;Polygon&quot;,&quot;coordinates&quot;:[[[-73.68281,45.46318],[-73.67721,45.48369],[-73.68584,45.48946],[-73.68119,45.49126],[-73.66464,45.50443],[-73.65075,45.5263],[-73.66987,45.53187],[-73.67359,45.53236],[-73.68498,45.53016],[-73.6871,45.52867],[-73.69477,45.52818],[-73.70921,45.52306],[-73.71309,45.52516],[-73.71463,45.52399],[-73.7173,45.52569],[-73.71852,45.52474],[-73.72169,45.52675],[-73.72806,45.52135],[-73.73174,45.52367],[-73.7359,45.52073],[-73.72851,45.51611],[-73.75517,45.50649],[-73.75174,45.50431],[-73.75292,45.50355],[-73.75831,45.50199],[-73.75949,45.5027],[-73.76097,45.50155],[-73.76391,45.50341],[-73.76724,45.5027],[-73.76925,45.50397],[-73.77253,45.50251],[-73.77091,45.50147],[-73.77388,45.50051],[-73.77168,45.49911],[-73.77362,45.4982],[-73.76971,45.49571],[-73.76442,45.49039],[-73.76704,45.48917],[-73.76608,45.48704],[-73.76694,45.48576],[-73.7742,45.48181],[-73.76616,45.47676],[-73.76839,45.47496],[-73.76236,45.46856],[-73.76276,45.46825],[-73.75075,45.4606],[-73.72247,45.48275],[-73.69486,45.46466],[-73.6933,45.47033],[-73.68281,45.46318]]]}},{&quot;type&quot;:&quot;Feature&quot;,&quot;properties&quot;:{&quot;name&quot;:&quot;Ville-Marie&quot;,&quot;type&quot;:&quot;Arrondissement&quot;},&quot;geometry&quot;:{&quot;type&quot;:&quot;Polygon&quot;,&quot;coordinates&quot;:[[[-73.51923,45.49519],[-73.52048,45.49924],[-73.51991,45.49933],[-73.53023,45.53257],[-73.53011,45.53479],[-73.5406,45.53131],[-73.54329,45.53182],[-73.54454,45.53407],[-73.54868,45.53862],[-73.55923,45.53992],[-73.56139,45.53584],[-73.56543,45.52314],[-73.56558,45.52108],[-73.57104,45.50877],[-73.57349,45.50497],[-73.58014,45.5082],[-73.57814,45.51164],[-73.58937,45.51679],[-73.5916,45.51451],[-73.59737,45.51445],[-73.5989,45.51311],[-73.59694,45.51304],[-73.59671,45.51158],[-73.59394,45.51078],[-73.5942,45.51018],[-73.59153,45.50813],[-73.59575,45.50433],[-73.59421,45.50329],[-73.59912,45.50086],[-73.60547,45.4949],[-73.60277,45.495],[-73.60288,45.49451],[-73.60094,45.49428],[-73.60124,45.4937],[-73.59648,45.49171],[-73.5957,45.49262],[-73.58257,45.4884],[-73.58313,45.48813],[-73.58154,45.48674],[-73.57306,45.4929],[-73.5672,45.4901],[-73.56138,45.4983],[-73.55527,45.49564],[-73.55326,45.49219],[-73.55128,45.49066],[-73.53987,45.48807],[-73.51923,45.49519]]]}},{&quot;type&quot;:&quot;Feature&quot;,&quot;properties&quot;:{&quot;name&quot;:&quot;Kirkland&quot;,&quot;type&quot;:&quot;Ville liée&quot;},&quot;geometry&quot;:{&quot;type&quot;:&quot;Polygon&quot;,&quot;coordinates&quot;:[[[-73.90435,45.44678],[-73.90414,45.44503],[-73.90554,45.44479],[-73.90441,45.4405],[-73.90297,45.44023],[-73.90132,45.4353],[-73.90023,45.43562],[-73.90011,45.43518],[-73.89392,45.4366],[-73.89352,45.43539],[-73.88519,45.43747],[-73.8837,45.43742],[-73.88324,45.43614],[-73.88114,45.43669],[-73.8819,45.43884],[-73.87983,45.43976],[-73.87935,45.43847],[-73.87706,45.43798],[-73.87596,45.43868],[-73.87686,45.44145],[-73.8728,45.44256],[-73.87159,45.44134],[-73.86851,45.44286],[-73.86485,45.43905],[-73.85204,45.44553],[-73.83213,45.44538],[-73.83616,45.44975],[-73.83386,45.44973],[-73.85456,45.4706],[-73.86041,45.466],[-73.85993,45.46558],[-73.86706,45.4614],[-73.86579,45.46011],[-73.8814,45.45265],[-73.88467,45.45248],[-73.88836,45.44952],[-73.89359,45.44653],[-73.89808,45.44754],[-73.90147,45.44635],[-73.90234,45.4475],[-73.90435,45.44678]]]}},{&quot;type&quot;:&quot;Feature&quot;,&quot;properties&quot;:{&quot;name&quot;:&quot;Baie-D&#x27;Urfé&quot;,&quot;type&quot;:&quot;Ville liée&quot;},&quot;geometry&quot;:{&quot;type&quot;:&quot;Polygon&quot;,&quot;coordinates&quot;:[[[-73.93359,45.39878],[-73.92335,45.39824],[-73.9164,45.3989],[-73.91349,45.40024],[-73.90473,45.40658],[-73.89963,45.40879],[-73.89344,45.41024],[-73.89567,45.41444],[-73.90128,45.43512],[-73.93149,45.41999],[-73.9337,45.40514],[-73.93359,45.39878]]]}},{&quot;type&quot;:&quot;Feature&quot;,&quot;properties&quot;:{&quot;name&quot;:&quot;Westmount&quot;,&quot;type&quot;:&quot;Ville liée&quot;},&quot;geometry&quot;:{&quot;type&quot;:&quot;Polygon&quot;,&quot;coordinates&quot;:[[[-73.58061,45.48557],[-73.58313,45.48813],[-73.58257,45.4884],[-73.5957,45.49262],[-73.59648,45.49171],[-73.60124,45.4937],[-73.60094,45.49428],[-73.60288,45.49451],[-73.60277,45.495],[-73.60684,45.49527],[-73.60839,45.49367],[-73.6094,45.49405],[-73.61161,45.49171],[-73.61476,45.49303],[-73.61841,45.48898],[-73.61842,45.48821],[-73.61529,45.48679],[-73.61722,45.48479],[-73.61238,45.48261],[-73.61438,45.48062],[-73.59847,45.4741],[-73.58664,45.48236],[-73.58512,45.48225],[-73.58061,45.48557]]]}}]},&quot;arrondissements&quot;:[{&quot;nom&quot;:&quot;Le Plateau-Mont-Royal&quot;,&quot;n&quot;:13518,&quot;kg&quot;:158,&quot;vict&quot;:3168,&quot;km2&quot;:8.1,&quot;densite&quot;:167.2,&quot;taux_kg&quot;:1.17},{&quot;nom&quot;:&quot;Ville-Marie&quot;,&quot;n&quot;:25012,&quot;kg&quot;:288,&quot;vict&quot;:5245,&quot;km2&quot;:21.3,&quot;densite&quot;:117.2,&quot;taux_kg&quot;:1.15},{&quot;nom&quot;:&quot;Villeray-Saint-Michel-Parc-Extension&quot;,&quot;n&quot;:18273,&quot;kg&quot;:169,&quot;vict&quot;:4282,&quot;km2&quot;:16.4,&quot;densite&quot;:111.6,&quot;taux_kg&quot;:0.92},{&quot;nom&quot;:&quot;Rosemont-La Petite-Patrie&quot;,&quot;n&quot;:13857,&quot;kg&quot;:130,&quot;vict&quot;:3431,&quot;km2&quot;:15.8,&quot;densite&quot;:87.8,&quot;taux_kg&quot;:0.94},{&quot;nom&quot;:&quot;Montréal-Nord&quot;,&quot;n&quot;:10381,&quot;kg&quot;:86,&quot;vict&quot;:2694,&quot;km2&quot;:12.4,&quot;densite&quot;:83.8,&quot;taux_kg&quot;:0.83},{&quot;nom&quot;:&quot;Côte-des-Neiges-Notre-Dame-de-Grâce&quot;,&quot;n&quot;:17249,&quot;kg&quot;:162,&quot;vict&quot;:3377,&quot;km2&quot;:21.3,&quot;densite&quot;:80.9,&quot;taux_kg&quot;:0.94},{&quot;nom&quot;:&quot;Saint-Léonard&quot;,&quot;n&quot;:9555,&quot;kg&quot;:86,&quot;vict&quot;:2280,&quot;km2&quot;:13.4,&quot;densite&quot;:71.1,&quot;taux_kg&quot;:0.9},{&quot;nom&quot;:&quot;Ahuntsic-Cartierville&quot;,&quot;n&quot;:15053,&quot;kg&quot;:127,&quot;vict&quot;:3356,&quot;km2&quot;:25.4,&quot;densite&quot;:59.3,&quot;taux_kg&quot;:0.84},{&quot;nom&quot;:&quot;Mercier-Hochelaga-Maisonneuve&quot;,&quot;n&quot;:14457,&quot;kg&quot;:146,&quot;vict&quot;:3395,&quot;km2&quot;:27.2,&quot;densite&quot;:53.1,&quot;taux_kg&quot;:1.01},{&quot;nom&quot;:&quot;Le Sud-Ouest&quot;,&quot;n&quot;:9353,&quot;kg&quot;:70,&quot;vict&quot;:1772,&quot;km2&quot;:18.0,&quot;densite&quot;:52.1,&quot;taux_kg&quot;:0.75},{&quot;nom&quot;:&quot;Outremont&quot;,&quot;n&quot;:1739,&quot;kg&quot;:11,&quot;vict&quot;:490,&quot;km2&quot;:3.8,&quot;densite&quot;:46.1,&quot;taux_kg&quot;:0.63},{&quot;nom&quot;:&quot;Anjou&quot;,&quot;n&quot;:4794,&quot;kg&quot;:40,&quot;vict&quot;:1122,&quot;km2&quot;:13.8,&quot;densite&quot;:34.7,&quot;taux_kg&quot;:0.83},{&quot;nom&quot;:&quot;LaSalle&quot;,&quot;n&quot;:8036,&quot;kg&quot;:62,&quot;vict&quot;:1677,&quot;km2&quot;:25.0,&quot;densite&quot;:32.2,&quot;taux_kg&quot;:0.77},{&quot;nom&quot;:&quot;Saint-Laurent&quot;,&quot;n&quot;:11024,&quot;kg&quot;:82,&quot;vict&quot;:2090,&quot;km2&quot;:42.7,&quot;densite&quot;:25.8,&quot;taux_kg&quot;:0.74},{&quot;nom&quot;:&quot;Lachine&quot;,&quot;n&quot;:4607,&quot;kg&quot;:36,&quot;vict&quot;:843,&quot;km2&quot;:22.4,&quot;densite&quot;:20.6,&quot;taux_kg&quot;:0.78},{&quot;nom&quot;:&quot;Verdun&quot;,&quot;n&quot;:4291,&quot;kg&quot;:26,&quot;vict&quot;:838,&quot;km2&quot;:22.1,&quot;densite&quot;:19.4,&quot;taux_kg&quot;:0.61},{&quot;nom&quot;:&quot;Rivière-des-Prairies-Pointe-aux-Trembles&quot;,&quot;n&quot;:8530,&quot;kg&quot;:77,&quot;vict&quot;:1990,&quot;km2&quot;:51.0,&quot;densite&quot;:16.7,&quot;taux_kg&quot;:0.9},{&quot;nom&quot;:&quot;Pierrefonds-Roxboro&quot;,&quot;n&quot;:3812,&quot;kg&quot;:56,&quot;vict&quot;:927,&quot;km2&quot;:33.7,&quot;densite&quot;:11.3,&quot;taux_kg&quot;:1.47},{&quot;nom&quot;:&quot;L&#x27;Île-Bizard-Sainte-Geneviève&quot;,&quot;n&quot;:844,&quot;kg&quot;:16,&quot;vict&quot;:193,&quot;km2&quot;:36.0,&quot;densite&quot;:2.3,&quot;taux_kg&quot;:1.9}],&quot;villes_liees&quot;:[&quot;Dollard-des-Ormeaux&quot;,&quot;Côte-Saint-Luc&quot;,&quot;Hampstead&quot;,&quot;Senneville&quot;,&quot;Sainte-Anne-de-Bellevue&quot;,&quot;Montréal-Ouest&quot;,&quot;Beaconsfield&quot;,&quot;Montréal-Est&quot;,&quot;L&#x27;Île-Dorval&quot;,&quot;Mont-Royal&quot;,&quot;Pointe-Claire&quot;,&quot;Dorval&quot;,&quot;Kirkland&quot;,&quot;Baie-D&#x27;Urfé&quot;,&quot;Westmount&quot;],&quot;intersections&quot;:[{&quot;nom&quot;:&quot;Crémazie / Saint-Michel&quot;,&quot;n&quot;:509,&quot;vict&quot;:136,&quot;kg&quot;:1,&quot;lon&quot;:-73.6061,&quot;lat&quot;:45.56256},{&quot;nom&quot;:&quot;Décarie / Paré&quot;,&quot;n&quot;:272,&quot;vict&quot;:51,&quot;kg&quot;:2,&quot;lon&quot;:-73.6554,&quot;lat&quot;:45.49612},{&quot;nom&quot;:&quot;Décarie / Jean-Talon&quot;,&quot;n&quot;:251,&quot;vict&quot;:43,&quot;kg&quot;:2,&quot;lon&quot;:-73.65278,&quot;lat&quot;:45.49461},{&quot;nom&quot;:&quot;Henri-Bourassa / Pie-IX&quot;,&quot;n&quot;:238,&quot;vict&quot;:49,&quot;kg&quot;:2,&quot;lon&quot;:-73.64277,&quot;lat&quot;:45.59542},{&quot;nom&quot;:&quot;Langelier / Métropolitain&quot;,&quot;n&quot;:224,&quot;vict&quot;:71,&quot;kg&quot;:0,&quot;lon&quot;:-73.579,&quot;lat&quot;:45.59368},{&quot;nom&quot;:&quot;Christophe Colomb / Crémazie&quot;,&quot;n&quot;:217,&quot;vict&quot;:76,&quot;kg&quot;:0,&quot;lon&quot;:-73.62943,&quot;lat&quot;:45.5502},{&quot;nom&quot;:&quot;Crémazie / Saint-Laurent&quot;,&quot;n&quot;:215,&quot;vict&quot;:60,&quot;kg&quot;:3,&quot;lon&quot;:-73.64301,&quot;lat&quot;:45.54208},{&quot;nom&quot;:&quot;Crémazie / Papineau&quot;,&quot;n&quot;:211,&quot;vict&quot;:28,&quot;kg&quot;:2,&quot;lon&quot;:-73.62268,&quot;lat&quot;:45.55385},{&quot;nom&quot;:&quot;Henri-Bourassa / Lacordaire&quot;,&quot;n&quot;:203,&quot;vict&quot;:67,&quot;kg&quot;:1,&quot;lon&quot;:-73.61984,&quot;lat&quot;:45.60665},{&quot;nom&quot;:&quot;Jean-Talon / Langelier&quot;,&quot;n&quot;:186,&quot;vict&quot;:45,&quot;kg&quot;:3,&quot;lon&quot;:-73.57504,&quot;lat&quot;:45.59197}],&quot;jours&quot;:[&quot;Lundi&quot;,&quot;Mardi&quot;,&quot;Mercredi&quot;,&quot;Jeudi&quot;,&quot;Vendredi&quot;,&quot;Samedi&quot;,&quot;Dimanche&quot;],&quot;jour_heure&quot;:[[0,0,501],[1,0,290],[2,0,233],[3,0,261],[4,0,202],[5,0,296],[6,0,619],[7,0,1267],[8,0,1758],[9,0,1494],[10,0,1328],[11,0,1407],[12,0,1521],[13,0,1461],[14,0,1644],[15,0,1942],[16,0,2008],[17,0,1866],[18,0,1291],[19,0,931],[20,0,838],[21,0,772],[22,0,599],[23,0,491],[0,1,393],[1,1,248],[2,1,161],[3,1,196],[4,1,135],[5,1,257],[6,1,663],[7,1,1439],[8,1,1979],[9,1,1632],[10,1,1539],[11,1,1478],[12,1,1660],[13,1,1613],[14,1,1757],[15,1,2080],[16,1,2205],[17,1,2114],[18,1,1498],[19,1,1044],[20,1,931],[21,1,865],[22,1,714],[23,1,581],[0,2,413],[1,2,247],[2,2,223],[3,2,248],[4,2,175],[5,2,261],[6,2,633],[7,2,1395],[8,2,1880],[9,2,1594],[10,2,1444],[11,2,1512],[12,2,1595],[13,2,1635],[14,2,1855],[15,2,2130],[16,2,2267],[17,2,2180],[18,2,1618],[19,2,1130],[20,2,896],[21,2,858],[22,2,731],[23,2,599],[0,3,478],[1,3,244],[2,3,239],[3,3,281],[4,3,181],[5,3,290],[6,3,628],[7,3,1339],[8,3,2013],[9,3,1584],[10,3,1588],[11,3,1570],[12,3,1781],[13,3,1787],[14,3,1809],[15,3,2233],[16,3,2333],[17,3,2293],[18,3,1687],[19,3,1270],[20,3,1037],[21,3,1015],[22,3,811],[23,3,729],[0,4,515],[1,4,367],[2,4,392],[3,4,438],[4,4,261],[5,4,287],[6,4,605],[7,4,1266],[8,4,1738],[9,4,1445],[10,4,1426],[11,4,1447],[12,4,1739],[13,4,1721],[14,4,1933],[15,4,2361],[16,4,2413],[17,4,2065],[18,4,1745],[19,4,1333],[20,4,1208],[21,4,1103],[22,4,968],[23,4,890],[0,5,844],[1,5,624],[2,5,603],[3,5,936],[4,5,549],[5,5,325],[6,5,350],[7,5,463],[8,5,671],[9,5,829],[10,5,1153],[11,5,1305],[12,5,1465],[13,5,1484],[14,5,1521],[15,5,1559],[16,5,1540],[17,5,1505],[18,5,1222],[19,5,1043],[20,5,945],[21,5,902],[22,5,928],[23,5,990],[0,6,822],[1,6,723],[2,6,669],[3,6,1020],[4,6,581],[5,6,346],[6,6,294],[7,6,360],[8,6,440],[9,6,643],[10,6,846],[11,6,989],[12,6,1073],[13,6,1235],[14,6,1335],[15,6,1347],[16,6,1306],[17,6,1216],[18,6,992],[19,6,935],[20,6,819],[21,6,739],[22,6,689],[23,6,586]],&quot;jour_heure_max&quot;:2413,&quot;mois&quot;:[{&quot;m&quot;:1,&quot;pieton&quot;:99.9,&quot;cycliste&quot;:5.8},{&quot;m&quot;:2,&quot;pieton&quot;:89.2,&quot;cycliste&quot;:6.3},{&quot;m&quot;:3,&quot;pieton&quot;:84.4,&quot;cycliste&quot;:15.2},{&quot;m&quot;:4,&quot;pieton&quot;:73.1,&quot;cycliste&quot;:39.8},{&quot;m&quot;:5,&quot;pieton&quot;:76.7,&quot;cycliste&quot;:90.5},{&quot;m&quot;:6,&quot;pieton&quot;:77.3,&quot;cycliste&quot;:111.4},{&quot;m&quot;:7,&quot;pieton&quot;:72.6,&quot;cycliste&quot;:112.6},{&quot;m&quot;:8,&quot;pieton&quot;:70.4,&quot;cycliste&quot;:112.3},{&quot;m&quot;:9,&quot;pieton&quot;:84.6,&quot;cycliste&quot;:114.7},{&quot;m&quot;:10,&quot;pieton&quot;:120.0,&quot;cycliste&quot;:85.1},{&quot;m&quot;:11,&quot;pieton&quot;:140.4,&quot;cycliste&quot;:41.0},{&quot;m&quot;:12,&quot;pieton&quot;:118.8,&quot;cycliste&quot;:14.7}],&quot;annee&quot;:[{&quot;an&quot;:2012,&quot;seuil&quot;:13884,&quot;materiels&quot;:9666,&quot;victimes&quot;:4907},{&quot;an&quot;:2013,&quot;seuil&quot;:14029,&quot;materiels&quot;:9666,&quot;victimes&quot;:4778},{&quot;an&quot;:2014,&quot;seuil&quot;:7427,&quot;materiels&quot;:7447,&quot;victimes&quot;:4637},{&quot;an&quot;:2015,&quot;seuil&quot;:7430,&quot;materiels&quot;:7425,&quot;victimes&quot;:4782},{&quot;an&quot;:2016,&quot;seuil&quot;:7250,&quot;materiels&quot;:7620,&quot;victimes&quot;:4754},{&quot;an&quot;:2017,&quot;seuil&quot;:7725,&quot;materiels&quot;:7646,&quot;victimes&quot;:4650},{&quot;an&quot;:2018,&quot;seuil&quot;:7282,&quot;materiels&quot;:7770,&quot;victimes&quot;:4467},{&quot;an&quot;:2019,&quot;seuil&quot;:6108,&quot;materiels&quot;:7203,&quot;victimes&quot;:4207},{&quot;an&quot;:2020,&quot;seuil&quot;:3995,&quot;materiels&quot;:5295,&quot;victimes&quot;:2899},{&quot;an&quot;:2021,&quot;seuil&quot;:3972,&quot;materiels&quot;:5053,&quot;victimes&quot;:3794}],&quot;usagers&quot;:[{&quot;nom&quot;:&quot;Véhicule routier&quot;,&quot;n&quot;:150536,&quot;kg&quot;:537,&quot;part_n&quot;:76.1,&quot;part_kg&quot;:28.9,&quot;taux_kg&quot;:0.36},{&quot;nom&quot;:&quot;Objet fixe&quot;,&quot;n&quot;:14788,&quot;kg&quot;:150,&quot;part_n&quot;:7.5,&quot;part_kg&quot;:8.1,&quot;taux_kg&quot;:1.01},{&quot;nom&quot;:&quot;Piéton&quot;,&quot;n&quot;:11074,&quot;kg&quot;:831,&quot;part_n&quot;:5.6,&quot;part_kg&quot;:44.7,&quot;taux_kg&quot;:7.5},{&quot;nom&quot;:&quot;Cycliste&quot;,&quot;n&quot;:7494,&quot;kg&quot;:260,&quot;part_n&quot;:3.8,&quot;part_kg&quot;:14.0,&quot;taux_kg&quot;:3.47},{&quot;nom&quot;:&quot;Sans collision&quot;,&quot;n&quot;:3140,&quot;kg&quot;:61,&quot;part_n&quot;:1.6,&quot;part_kg&quot;:3.3,&quot;taux_kg&quot;:1.94},{&quot;nom&quot;:&quot;Autres / non précisé&quot;,&quot;n&quot;:10736,&quot;kg&quot;:20,&quot;part_n&quot;:5.4,&quot;part_kg&quot;:1.1,&quot;taux_kg&quot;:0.19}],&quot;facteurs&quot;:[{&quot;groupe&quot;:&quot;Éclairement&quot;,&quot;nom&quot;:&quot;De jour&quot;,&quot;n&quot;:124035,&quot;kg&quot;:1019,&quot;taux&quot;:8.2},{&quot;groupe&quot;:&quot;Éclairement&quot;,&quot;nom&quot;:&quot;De nuit, rue éclairée&quot;,&quot;n&quot;:51021,&quot;kg&quot;:689,&quot;taux&quot;:13.5},{&quot;groupe&quot;:&quot;Éclairement&quot;,&quot;nom&quot;:&quot;De nuit, rue non éclairée&quot;,&quot;n&quot;:1048,&quot;kg&quot;:20,&quot;taux&quot;:19.1},{&quot;groupe&quot;:&quot;Lieu&quot;,&quot;nom&quot;:&quot;En intersection&quot;,&quot;n&quot;:76971,&quot;kg&quot;:1099,&quot;taux&quot;:14.3},{&quot;groupe&quot;:&quot;Lieu&quot;,&quot;nom&quot;:&quot;Entre intersections&quot;,&quot;n&quot;:35231,&quot;kg&quot;:245,&quot;taux&quot;:7.0},{&quot;groupe&quot;:&quot;Voie&quot;,&quot;nom&quot;:&quot;Sur une artère&quot;,&quot;n&quot;:90203,&quot;kg&quot;:1175,&quot;taux&quot;:13.0},{&quot;groupe&quot;:&quot;Voie&quot;,&quot;nom&quot;:&quot;Sur une rue résidentielle&quot;,&quot;n&quot;:63358,&quot;kg&quot;:428,&quot;taux&quot;:6.8},{&quot;groupe&quot;:&quot;Vitesse&quot;,&quot;nom&quot;:&quot;Limite de 40 km/h&quot;,&quot;n&quot;:30030,&quot;kg&quot;:235,&quot;taux&quot;:7.8},{&quot;groupe&quot;:&quot;Vitesse&quot;,&quot;nom&quot;:&quot;Limite de 50 km/h&quot;,&quot;n&quot;:82148,&quot;kg&quot;:1067,&quot;taux&quot;:13.0},{&quot;groupe&quot;:&quot;Chaussée&quot;,&quot;nom&quot;:&quot;Chaussée mouillée&quot;,&quot;n&quot;:31865,&quot;kg&quot;:393,&quot;taux&quot;:12.3},{&quot;groupe&quot;:&quot;Chaussée&quot;,&quot;nom&quot;:&quot;Chaussée sèche&quot;,&quot;n&quot;:122963,&quot;kg&quot;:1310,&quot;taux&quot;:10.7},{&quot;groupe&quot;:&quot;Chaussée&quot;,&quot;nom&quot;:&quot;Chaussée enneigée&quot;,&quot;n&quot;:19380,&quot;kg&quot;:70,&quot;taux&quot;:3.6}],&quot;taux_moyen&quot;:9.4,&quot;n_arr&quot;:194385,&quot;n_heure&quot;:182368,&quot;constats&quot;:[[&quot;Où&quot;,&quot;Le Plateau-Mont-Royal est le plus dense (167 collisions/km²/an) ; Ville-Marie compte le plus de collisions graves (288). Crémazie / Saint-Michel est l&#x27;intersection n° 1 (509).&quot;],[&quot;Quand&quot;,&quot;Pic en semaine de 15 h à 17 h. La nuit, les collisions sont 1,9 fois plus souvent graves que le jour.&quot;],[&quot;Qui&quot;,&quot;Piétons : 6 % des collisions, mais 45 % des collisions mortelles ou graves. Ils sont surtout touchés d&#x27;octobre à décembre.&quot;],[&quot;Circonstances&quot;,&quot;Nuit non éclairée (19,1 ‰ contre 8,2 ‰ le jour), artère (13,0 ‰ contre 6,8 ‰ en rue résidentielle) : les situations les plus graves.&quot;]]};
+const nf = new Intl.NumberFormat(&#x27;fr-CA&#x27;);
+const nf1 = new Intl.NumberFormat(&#x27;fr-CA&#x27;, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const $ = id =&gt; document.getElementById(id);
+const K = D.kpi;
+const pc = x =&gt; Math.round(x * 100) + &#x27; %&#x27;;
+
+// ---------- textes
+$(&#x27;meta&#x27;).innerHTML = `Ville de Montréal (19 arrondissements), ${D.periode} · ${nf.format(K.collisions)} collisions déclarées · &lt;a class=&quot;lien&quot; href=&quot;graphiques_explicatifs.html&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;Graphiques explicatifs ↗&lt;/a&gt;&lt;br&gt;Sources : SAAQ / SPVM (collisions géolocalisées), MAMH (MUN.csv), limites administratives de l&#x27;agglomération`;
+$(&#x27;kpis&#x27;).innerHTML = [
+  [&#x27;Collisions déclarées&#x27;, nf.format(K.collisions), D.periode + &#x27; · par année →&#x27;, &#x27;&#x27;, true],
+  [&#x27;Collisions par an&#x27;, nf.format(Math.round(K.par_an)), `soit ${nf1.format(K.par_1000_hab)} pour 1 000 habitants`],
+  [&#x27;Victimes&#x27;, nf.format(K.victimes), `dont ${nf.format(K.deces)} décès et ${nf.format(K.blesses_graves)} blessés graves`],
+  [&#x27;Taux de gravité&#x27;, `${nf1.format(K.taux_moyen)} &lt;small&gt;‰&lt;/small&gt;`, `${nf.format(K.kg)} collisions mortelles ou graves`],
+  [&#x27;Piétons et cyclistes&#x27;, `${pc(K.vuln_part_kg)} &lt;small&gt;des graves&lt;/small&gt;`, `pour ${pc(K.vuln_part_n)} des collisions`, &#x27;focus&#x27;],
+  [&#x27;En intersection&#x27;, `${pc(K.inter_part_kg)} &lt;small&gt;des graves&lt;/small&gt;`, `pour ${pc(K.inter_part_n)} des collisions`, &#x27;focus&#x27;],
+].map(([l, v, u, cls, spark]) =&gt; `&lt;div class=&quot;kpi ${cls || &#x27;&#x27;}&quot;&gt;&lt;div class=&quot;l&quot;&gt;${l}&lt;/div&gt;&lt;div class=&quot;v&quot;&gt;${v}&lt;/div&gt;&lt;div class=&quot;u&quot;&gt;${u}&lt;/div&gt;${spark ? &#x27;&lt;div class=&quot;spark&quot; id=&quot;c-spark&quot;&gt;&lt;/div&gt;&#x27; : &#x27;&#x27;}&lt;/div&gt;`).join(&#x27;&#x27;);
+$(&#x27;constats&#x27;).innerHTML = D.constats.map(([t, c]) =&gt; `&lt;div class=&quot;constat&quot;&gt;&lt;b&gt;${t}&lt;/b&gt;${c}&lt;/div&gt;`).join(&#x27;&#x27;);
+$(&#x27;titre-usagers&#x27;).innerHTML = `&lt;span class=&quot;tag&quot;&gt;Qui&lt;/span&gt;Piétons et cyclistes : ${pc(K.vuln_part_n)} des collisions, ${pc(K.vuln_part_kg)} des graves`;
+$(&#x27;sub-inter&#x27;).textContent = `Nombre de collisions à l&#x27;intersection, ${D.periode}, selon la présence de victimes`;
+$(&#x27;sub-jh&#x27;).textContent = `Nombre de collisions par jour et par heure (${nf.format(D.n_heure)} collisions dont l&#x27;heure est connue)`;
+$(&#x27;sub-facteurs&#x27;).textContent = `Collisions mortelles ou graves pour 1 000 collisions · ligne : moyenne de ${nf1.format(D.taux_moyen)} ‰`;
+
+// ---------- jetons de couleur et habillage commun
+function tokens() {
+  const s = getComputedStyle(document.documentElement), v = n =&gt; s.getPropertyValue(n).trim();
+  return { surface: v(&#x27;--surface&#x27;), text: v(&#x27;--text&#x27;), text2: v(&#x27;--text2&#x27;), muted: v(&#x27;--muted&#x27;), grid: v(&#x27;--grid&#x27;),
+    axis: v(&#x27;--axis&#x27;), border: v(&#x27;--border&#x27;), neutral: v(&#x27;--neutral&#x27;), neutral2: v(&#x27;--neutral2&#x27;),
+    s1: v(&#x27;--s1&#x27;), s2: v(&#x27;--s2&#x27;), seq: v(&#x27;--seq&#x27;).split(&#x27;,&#x27;).map(x =&gt; x.trim()) };
+}
+const FONT = &quot;Archivo, &#x27;Segoe UI&#x27;, system-ui, sans-serif&quot;;
+const tip = t =&gt; ({ backgroundColor: t.surface, borderColor: t.border, borderWidth: 1,
+  textStyle: { color: t.text, fontSize: 12, fontFamily: FONT }, extraCssText: &#x27;box-shadow:0 4px 16px rgba(18,21,52,.14);border-radius:8px;&#x27; });
+const base = (t, o) =&gt; Object.assign({ textStyle: { fontFamily: FONT, color: t.text2 }, animationDuration: 350, tooltip: tip(t),
+  legend: { show: false } }, o);
+const legend = (t, o) =&gt; Object.assign({ show: true, top: 0, left: 0, icon: &#x27;roundRect&#x27;, itemWidth: 11, itemHeight: 11, itemGap: 14,
+  textStyle: { color: t.text2, fontSize: 11.5 } }, o);
+const valAxis = (t, o = {}) =&gt; Object.assign({ type: &#x27;value&#x27;, axisLine: { show: false }, axisTick: { show: false },
+  splitLine: { lineStyle: { color: t.grid } }, axisLabel: { color: t.muted, fontSize: 10.5, formatter: v =&gt; nf.format(v) } }, o);
+const catAxis = (t, data, o = {}) =&gt; Object.assign({ type: &#x27;category&#x27;, data, axisLine: { lineStyle: { color: t.axis } },
+  axisTick: { show: false }, axisLabel: { color: t.text2, fontSize: 11 } }, o);
+const row = (c, l, v) =&gt; `&lt;div style=&quot;display:flex;justify-content:space-between;gap:16px&quot;&gt;&lt;span&gt;&lt;span style=&quot;display:inline-block;width:8px;height:8px;border-radius:2px;background:${c};margin-right:6px&quot;&gt;&lt;/span&gt;${l}&lt;/span&gt;&lt;b&gt;${v}&lt;/b&gt;&lt;/div&gt;`;
+const bar = (t, h, end = true) =&gt; ({ borderRadius: end ? (h ? [0, 4, 4, 0] : [4, 4, 0, 0]) : 0, borderColor: t.surface, borderWidth: 1 });
+
+echarts.registerMap(&#x27;montreal&#x27;, D.geo);
+const defs = {};
+
+defs[&#x27;c-spark&#x27;] = t =&gt; {
+  const tot = D.annee.map(r =&gt; r.seuil + r.materiels + r.victimes);
+  return base(t, { grid: { left: 2, right: 2, top: 4, bottom: 18 },
+    // infobulle placée à gauche du mini-graphique, hors de la tuile : l&#x27;année reste lisible
+    tooltip: Object.assign(tip(t), { trigger: &#x27;axis&#x27;, axisPointer: { type: &#x27;shadow&#x27;, shadowStyle: { color: t.grid, opacity: .6 } }, confine: false,
+      position: (pt, ps, dom, rect, size) =&gt; [pt[0] - size.contentSize[0] - 12, Math.max(0, pt[1] - size.contentSize[1] / 2)],
+      formatter: ps =&gt; `&lt;b&gt;${D.annee[ps[0].dataIndex].an}&lt;/b&gt;` + row(t.s1, &#x27;Collisions&#x27;, nf.format(ps[0].value)) }),
+    xAxis: { type: &#x27;category&#x27;, data: D.annee.map(r =&gt; r.an), show: true, axisLine: { show: false }, axisTick: { show: false },
+      axisLabel: { color: t.muted, fontSize: 10, margin: 4, interval: 0, alignMinLabel: &#x27;left&#x27;, alignMaxLabel: &#x27;right&#x27;,
+        formatter: (v, i) =&gt; (i === 0 || i === D.annee.length - 1) ? v : &#x27;&#x27; } },
+    yAxis: { type: &#x27;value&#x27;, show: false, min: 0 },
+    series: [{ type: &#x27;bar&#x27;, data: tot, barWidth: &#x27;64%&#x27;, itemStyle: { color: t.s1, borderRadius: [2, 2, 0, 0] } }] });
+};
+
+defs[&#x27;c-carte&#x27;] = t =&gt; {
+  const max = Math.max(...D.arrondissements.map(a =&gt; a.densite));
+  return base(t, {
+    tooltip: Object.assign(tip(t), { trigger: &#x27;item&#x27;, formatter: p =&gt; {
+      if (p.seriesType === &#x27;scatter&#x27;) { const r = p.data.r;
+        return `&lt;b&gt;${p.data.rang}. ${r.nom}&lt;/b&gt;` + row(t.s1, &#x27;Collisions&#x27;, nf.format(r.n)) + row(t.s2, &#x27;Avec victimes&#x27;, nf.format(r.vict)); }
+      if (!p.data || p.data.ville) return `&lt;b&gt;${p.name}&lt;/b&gt;&lt;br&gt;Ville liée, hors périmètre`;
+      const a = p.data.a;
+      return `&lt;b&gt;${a.nom}&lt;/b&gt;` + row(t.s1, &#x27;Collisions / km² / an&#x27;, nf1.format(a.densite)) + row(t.s1, &#x27;Collisions&#x27;, nf.format(a.n))
+        + row(t.s2, &#x27;Mortelles ou graves&#x27;, nf.format(a.kg)) + row(t.muted, &#x27;Taux de gravité&#x27;, nf1.format(a.taux_kg * 10) + &#x27; ‰&#x27;); } }),
+    geo: { map: &#x27;montreal&#x27;, aspectScale: 0.72, roam: false, left: 0, right: 0, top: 4, bottom: 4, selectedMode: false,
+      itemStyle: { areaColor: t.neutral, borderColor: t.surface, borderWidth: 0.8 },
+      emphasis: { itemStyle: { areaColor: t.s2 }, label: { show: false } }, label: { show: false } },
+    visualMap: { type: &#x27;continuous&#x27;, min: 0, max: Math.ceil(max / 10) * 10, inRange: { color: t.seq.slice(1) }, seriesIndex: 0,
+      calculable: false, orient: &#x27;vertical&#x27;, left: 0, bottom: 8, itemWidth: 9, itemHeight: 90, text: [String(Math.ceil(max / 10) * 10), &#x27;0&#x27;],
+      textStyle: { color: t.muted, fontSize: 10 } },
+    series: [
+      { type: &#x27;map&#x27;, geoIndex: 0, showLegendSymbol: false,
+        data: [...D.arrondissements.map(a =&gt; ({ name: a.nom, value: a.densite, a })),
+               ...D.villes_liees.map(n =&gt; ({ name: n, value: null, ville: true }))] },
+      { type: &#x27;scatter&#x27;, coordinateSystem: &#x27;geo&#x27;, symbolSize: 11, z: 5,
+        data: D.intersections.map((r, i) =&gt; ({ value: [r.lon, r.lat], r, rang: i + 1 })),
+        itemStyle: { color: &#x27;rgba(0,0,0,0)&#x27;, borderColor: t.s2, borderWidth: 2 },
+        label: { show: true, formatter: p =&gt; p.data.rang &lt;= 3 ? p.data.rang : &#x27;&#x27;, position: &#x27;right&#x27;, color: t.text, fontSize: 10.5,
+          fontWeight: 600, textBorderColor: t.surface, textBorderWidth: 3 } },
+    ] });
+};
+
+defs[&#x27;c-inter&#x27;] = t =&gt; {
+  const r = D.intersections;
+  return base(t, {
+    legend: legend(t, { right: 0, left: &#x27;auto&#x27;, data: [&#x27;Avec victimes&#x27;, &#x27;Sans victime&#x27;] }),
+    grid: { left: 4, right: 40, top: 20, bottom: 0, containLabel: true },
+    tooltip: Object.assign(tip(t), { trigger: &#x27;axis&#x27;, axisPointer: { type: &#x27;shadow&#x27;, shadowStyle: { color: t.grid, opacity: .5 } },
+      formatter: ps =&gt; { const x = r[ps[0].dataIndex];
+        return `&lt;b&gt;${ps[0].dataIndex + 1}. ${x.nom}&lt;/b&gt;` + row(t.s1, &#x27;Collisions&#x27;, nf.format(x.n)) + row(t.s2, &#x27;Avec victimes&#x27;, `${nf.format(x.vict)} (${Math.round(x.vict / x.n * 100)} %)`)
+          ; } }),
+    xAxis: valAxis(t, { axisLabel: { show: false } }),
+    yAxis: catAxis(t, r.map((x, i) =&gt; `${i + 1}. ${x.nom}`), { inverse: true, axisLabel: { color: t.text2, fontSize: 11, width: 210, overflow: &#x27;truncate&#x27; } }),
+    series: [
+      { name: &#x27;Avec victimes&#x27;, type: &#x27;bar&#x27;, stack: &#x27;a&#x27;, barWidth: &#x27;64%&#x27;, data: r.map(x =&gt; x.vict), itemStyle: Object.assign(bar(t, true, false), { color: t.s2 }) },
+      { name: &#x27;Sans victime&#x27;, type: &#x27;bar&#x27;, stack: &#x27;a&#x27;, data: r.map(x =&gt; x.n - x.vict), itemStyle: Object.assign(bar(t, true), { color: t.s1 }),
+        label: { show: true, position: &#x27;right&#x27;, color: t.text2, fontSize: 11, formatter: p =&gt; nf.format(r[p.dataIndex].n) } },
+    ] });
+};
+
+defs[&#x27;c-jh&#x27;] = t =&gt; base(t, {
+  grid: { left: 4, right: 4, top: 4, bottom: 34, containLabel: true },
+  tooltip: Object.assign(tip(t), { formatter: p =&gt; `&lt;b&gt;${D.jours[p.value[1]]}, ${p.value[0]} h&lt;/b&gt;` + row(t.s1, &#x27;Collisions&#x27;, nf.format(p.value[2])) }),
+  xAxis: catAxis(t, [...Array(24).keys()].map(h =&gt; h + &#x27; h&#x27;), { axisLine: { show: false }, axisLabel: { color: t.muted, fontSize: 10, interval: 2 } }),
+  yAxis: catAxis(t, D.jours.map(j =&gt; j.slice(0, 3) + &#x27;.&#x27;), { inverse: true, axisLine: { show: false } }),
+  visualMap: { min: 0, max: D.jour_heure_max, inRange: { color: t.seq }, orient: &#x27;horizontal&#x27;, left: &#x27;center&#x27;, bottom: 0,
+    itemWidth: 9, itemHeight: 160, calculable: false, text: [nf.format(D.jour_heure_max), &#x27;collisions  0&#x27;], textStyle: { color: t.muted, fontSize: 10 } },
+  series: [{ type: &#x27;heatmap&#x27;, data: D.jour_heure, itemStyle: { borderColor: t.surface, borderWidth: 1.5, borderRadius: 2 },
+    emphasis: { itemStyle: { borderColor: t.text, borderWidth: 1 } } }],
+});
+
+defs[&#x27;c-mois&#x27;] = t =&gt; {
+  const M = [&#x27;janv.&#x27;, &#x27;févr.&#x27;, &#x27;mars&#x27;, &#x27;avr.&#x27;, &#x27;mai&#x27;, &#x27;juin&#x27;, &#x27;juil.&#x27;, &#x27;août&#x27;, &#x27;sept.&#x27;, &#x27;oct.&#x27;, &#x27;nov.&#x27;, &#x27;déc.&#x27;];
+  const line = (name, key, c, lab) =&gt; ({ name, type: &#x27;line&#x27;, data: D.mois.map(m =&gt; m[key]), smooth: 0.25, symbol: &#x27;circle&#x27;, symbolSize: 7, showSymbol: false,
+    lineStyle: { width: 2, color: c }, itemStyle: { color: c, borderColor: t.surface, borderWidth: 2 },
+    endLabel: { show: true, color: t.text2, fontSize: 11, formatter: lab } });
+  return base(t, {
+    legend: legend(t, { right: 0, left: &#x27;auto&#x27;, data: [&#x27;Piéton&#x27;, &#x27;Cycliste&#x27;] }),
+    grid: { left: 4, right: 62, top: 22, bottom: 0, containLabel: true },
+    tooltip: Object.assign(tip(t), { trigger: &#x27;axis&#x27;, axisPointer: { type: &#x27;line&#x27;, lineStyle: { color: t.axis } },
+      formatter: ps =&gt; `&lt;b&gt;${M[ps[0].dataIndex]}&lt;/b&gt;` + ps.map(p =&gt; row(p.color, p.seriesName, nf.format(Math.round(p.value)) + &#x27; / an&#x27;)).join(&#x27;&#x27;) }),
+    xAxis: catAxis(t, M, { boundaryGap: false, axisLabel: { color: t.muted, fontSize: 10, interval: 1 } }),
+    yAxis: valAxis(t, { splitNumber: 3 }),
+    series: [line(&#x27;Piéton&#x27;, &#x27;pieton&#x27;, t.s1, &#x27;Piétons&#x27;), line(&#x27;Cycliste&#x27;, &#x27;cycliste&#x27;, t.s2, &#x27;Cyclistes&#x27;)] });
+};
+
+defs[&#x27;c-usagers&#x27;] = (t, w) =&gt; {
+  const noms = { &#x27;Véhicule routier&#x27;: &#x27;Entre véhicules&#x27;, &#x27;Objet fixe&#x27;: &#x27;Contre un objet fixe&#x27;, &#x27;Piéton&#x27;: &#x27;Avec un piéton&#x27;,
+    &#x27;Cycliste&#x27;: &#x27;Avec un cycliste&#x27;, &#x27;Sans collision&#x27;: &#x27;Sans collision&#x27;, &#x27;Autres / non précisé&#x27;: &#x27;Autres / non précisé&#x27; };
+  const r = D.usagers;
+  const lab = bold =&gt; ({ show: true, position: &#x27;right&#x27;, color: bold ? t.text : t.text2, fontSize: 11, fontWeight: bold ? 600 : &#x27;normal&#x27;,
+    formatter: p =&gt; Math.round(p.value) + &#x27; %&#x27; });
+  return base(t, {
+    legend: legend(t, { data: [&#x27;Part des collisions&#x27;, &#x27;Part des collisions mortelles ou graves&#x27;] }),
+    grid: { left: 4, right: 40, top: w &lt; 480 ? 44 : 22, bottom: 0, containLabel: true },
+    tooltip: Object.assign(tip(t), { trigger: &#x27;axis&#x27;, axisPointer: { type: &#x27;shadow&#x27;, shadowStyle: { color: t.grid, opacity: .5 } },
+      formatter: ps =&gt; { const x = r[ps[0].dataIndex];
+        return `&lt;b&gt;${noms[x.nom]}&lt;/b&gt;` + row(t.s1, &#x27;Part des collisions&#x27;, nf1.format(x.part_n) + &#x27; %&#x27;) + row(t.s2, &#x27;Part des mortelles ou graves&#x27;, nf1.format(x.part_kg) + &#x27; %&#x27;)
+          + row(t.muted, &#x27;Collisions&#x27;, nf.format(x.n)) + row(t.muted, &#x27;Taux de gravité&#x27;, nf1.format(x.taux_kg * 10) + &#x27; ‰&#x27;); } }),
+    xAxis: valAxis(t, { axisLabel: { show: false }, max: 80 }),
+    yAxis: catAxis(t, r.map(x =&gt; noms[x.nom]), { inverse: true }),
+    series: [
+      { name: &#x27;Part des collisions&#x27;, type: &#x27;bar&#x27;, data: r.map(x =&gt; x.part_n), barGap: &#x27;10%&#x27;, barWidth: &#x27;32%&#x27;, itemStyle: Object.assign(bar(t, true), { color: t.s1 }), label: lab(false) },
+      { name: &#x27;Part des collisions mortelles ou graves&#x27;, type: &#x27;bar&#x27;, data: r.map(x =&gt; x.part_kg), barWidth: &#x27;32%&#x27;, itemStyle: Object.assign(bar(t, true), { color: t.s2 }), label: lab(true) },
+    ] });
+};
+
+defs[&#x27;c-facteurs&#x27;] = t =&gt; {
+  const r = D.facteurs, moy = D.taux_moyen;
+  return base(t, {
+    legend: legend(t, { right: 0, left: &#x27;auto&#x27;, data: [&#x27;Au-dessus de la moyenne&#x27;, &#x27;En dessous&#x27;] }),
+    grid: { left: 4, right: 44, top: 22, bottom: 0, containLabel: true },
+    tooltip: Object.assign(tip(t), { trigger: &#x27;item&#x27;, formatter: p =&gt; { const x = r[p.dataIndex];
+      return `&lt;b&gt;${x.groupe} · ${x.nom}&lt;/b&gt;` + row(x.taux &gt; moy ? t.s2 : t.s1, &#x27;Mortelles ou graves&#x27;, nf1.format(x.taux) + &#x27; ‰&#x27;)
+        + row(t.muted, &#x27;Collisions&#x27;, nf.format(x.n)) + row(t.muted, &#x27;Dont mortelles ou graves&#x27;, nf.format(x.kg)); } }),
+    xAxis: valAxis(t, { axisLabel: { show: false }, splitLine: { show: false } }),
+    yAxis: catAxis(t, r.map(x =&gt; x.nom), { inverse: true }),
+    series: [
+      { name: &#x27;Au-dessus de la moyenne&#x27;, type: &#x27;bar&#x27;, stack: &#x27;f&#x27;, barWidth: &#x27;62%&#x27;, data: r.map(x =&gt; x.taux &gt; moy ? x.taux : null),
+        itemStyle: Object.assign(bar(t, true), { color: t.s2 }),
+        label: { show: true, position: &#x27;right&#x27;, color: t.text, fontSize: 11, fontWeight: 600, formatter: p =&gt; nf1.format(p.value) + &#x27; ‰&#x27; },
+        markLine: { silent: true, symbol: &#x27;none&#x27;, lineStyle: { color: t.text2, type: &#x27;solid&#x27;, width: 1 }, label: { show: false }, data: [{ xAxis: moy }] } },
+      { name: &#x27;En dessous&#x27;, type: &#x27;bar&#x27;, stack: &#x27;f&#x27;, data: r.map(x =&gt; x.taux &gt; moy ? null : x.taux),
+        itemStyle: Object.assign(bar(t, true), { color: t.s1 }),
+        label: { show: true, position: &#x27;right&#x27;, color: t.text2, fontSize: 11, formatter: p =&gt; nf1.format(p.value) + &#x27; ‰&#x27; } },
+    ] });
+};
+
+// ---------- rendu et mise à l&#x27;échelle 16:9
+const charts = {};
+const etroit = matchMedia(&#x27;(max-width: 899px)&#x27;);
+function layout() {
+  const b = $(&#x27;board&#x27;);
+  if (etroit.matches) { b.style.transform = &#x27;&#x27;; return; }
+  const w = document.documentElement.clientWidth, h = document.documentElement.clientHeight;
+  const s = Math.min(w / 1600, h / 900);
+  b.style.transform = `translate(${(w - 1600 * s) / 2}px, ${(h - 900 * s) / 2}px) scale(${s})`;
+}
+etroit.addEventListener(&#x27;change&#x27;, renderAll);
+function renderAll() {
+  layout();
+  const t = tokens();
+  for (const [id, def] of Object.entries(defs)) {
+    if (charts[id]) charts[id].dispose();
+    charts[id] = echarts.init($(id));
+    charts[id].setOption(def(t, $(id).clientWidth));
+  }
+}
+renderAll();
+let attente;
+window.addEventListener(&#x27;resize&#x27;, () =&gt; { clearTimeout(attente); attente = setTimeout(renderAll, 150); });
+matchMedia(&#x27;(prefers-color-scheme: dark)&#x27;).addEventListener(&#x27;change&#x27;, renderAll);
+new MutationObserver(renderAll).observe(document.documentElement, { attributes: true, attributeFilter: [&#x27;data-theme&#x27;] });
+
+// les graphiques sont redessinés une fois la police Archivo chargée
+if (document.fonts) document.fonts.ready.then(renderAll);
+
+// ---------- thème clair / sombre : choix mémorisé, sinon réglage du système
+const CLE_THEME = &#x27;collisions-mtl-theme&#x27;;
+const sombreActif = () =&gt; { const t = document.documentElement.dataset.theme;
+  return t ? t === &#x27;dark&#x27; : matchMedia(&#x27;(prefers-color-scheme: dark)&#x27;).matches; };
+function majBoutonTheme() {
+  const b = document.getElementById(&#x27;theme&#x27;); if (!b) return;
+  const s = sombreActif();
+  b.textContent = (s ? &#x27;☀&#x27; : &#x27;☾&#x27;) + (b.classList.contains(&#x27;icone&#x27;) ? &#x27;&#x27; : (s ? &#x27; Thème clair&#x27; : &#x27; Thème sombre&#x27;));
+  b.title = (s ? &#x27;Passer au thème clair&#x27; : &#x27;Passer au thème sombre&#x27;) + (b.dataset.touche ? ` (${b.dataset.touche})` : &#x27;&#x27;);
+  b.setAttribute(&#x27;aria-label&#x27;, b.title);
+}
+function basculerTheme() {
+  const t = sombreActif() ? &#x27;light&#x27; : &#x27;dark&#x27;;
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem(CLE_THEME, t); } catch (e) {}
+}
+document.getElementById(&#x27;theme&#x27;).addEventListener(&#x27;click&#x27;, basculerTheme);
+matchMedia(&#x27;(prefers-color-scheme: dark)&#x27;).addEventListener(&#x27;change&#x27;, majBoutonTheme);
+new MutationObserver(majBoutonTheme).observe(document.documentElement, { attributes: true, attributeFilter: [&#x27;data-theme&#x27;] });
+majBoutonTheme();
+// intégré dans la présentation : c&#x27;est la présentation qui choisit le thème
+if (window.self !== window.top) document.getElementById(&#x27;theme&#x27;).style.display = &#x27;none&#x27;;
+&lt;/script&gt;
+&lt;/body&gt;
+&lt;/html&gt;
+"></iframe>
+</section>
+
+<!-- ======================= Diapositive 4 ======================= -->
+<section class="slide" id="d4" aria-label="Diapositive 4 : méthodes de travail et IA">
+  <div class="slide-head">
+    <div><div class="kicker">Méthodes de travail et IA</div><h2>Une chaîne de scripts reproductible, des résultats vérifiés à chaque étape</h2></div>
+    <div class="num">4 / 4</div>
+  </div>
+  <div class="pipeline" id="s4-pipeline"></div>
+  <div class="s4">
+    <div class="card">
+      <h3>Outils</h3>
+      <ul>
+        <li><b>Python</b> : pandas (lecture, nettoyage, agrégation), shapely (point dans polygone), numpy</li>
+        <li><b>Apache ECharts</b> : cartes, graphiques et tableau de bord interactifs</li>
+        <li><b>HTML / CSS</b> : pages et présentation web, mode clair et sombre</li>
+        <li><b>Claude Code</b> : assistant IA</li>
+		<li><b>Tabalyst</b> : outil d'analyse de données</li>
+      </ul>
+      <div class="sous">Rôle des scripts</div>
+      <ul>
+        <li>Tout est relançable de la source au résultat</li>
+        <li>Chaque traitement affiche son effet (lignes touchées, exemples)</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>L'IA : pour quoi, avec quelles vérifications</h3>
+      <ul>
+        <li><b>Tâches confiées</b> : exploration des fichiers et de la documentation, écriture du code Python, conception des graphiques, première rédaction des constats.</li>
+        <li><b>Validation</b> : Vérifications manuelles à chaque changement demandé</li>
+        <li><b>Contrôles automatiques</b> : 0 doublon, 0 incohérence date/jour, total par année = total général, superficie GeoJSON (429,9 km²) proche de MUN.csv (431,5 km²).</li>
+        <li><b>Constats calculés par le code</b>, jamais saisis à la main ; relecture de chaque graphique.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Décisions assumées</h3>
+      <ul>
+        <li>Ville de Montréal seulement : un territoire, des arrondissements comparables</li>
+        <li>Gravité mesurée par un <b>taux</b> (‰), en plus des nombres</li>
+        <li>Densité par km² pour comparer les arrondissements</li>
+        <li>Points imprécis exclus de la carte de chaleur, gardés ailleurs</li>
+      </ul>
+      <div class="sous">Ce que je retiens</div>
+      <ul>
+        <li>Un nombre de collisions mesure aussi l'<b>exposition</b> ; le taux de gravité révèle une autre réalité (piétons, nuit).</li>
+        <li>La qualité de la donnée (géolocalisation, déclaration) borne ce qu'on peut affirmer.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="card relancer">
+    <h3 style="margin:0 6px 0 0">Tout regénérer, de la source aux diapositives</h3>
+    <span class="code">python Traitement.py</span><span class="fl">→</span>
+    <span class="code">python Graphiques_explicatifs.py</span><span class="fl">→</span>
+    <span class="code">python Tableau_de_bord.py</span><span class="fl">→</span>
+    <span class="code">python Presentation.py</span>
+  </div>
+</section>
+
+<nav class="nav" aria-label="Navigation">
+  <button id="prev" aria-label="Diapositive précédente">‹</button>
+  <span id="dots"></span>
+  <span class="count" id="count"></span>
+  <button id="next" aria-label="Diapositive suivante">›</button>
+  <button id="theme" class="icone" data-touche="T" type="button"></button>
+  <button id="fs" aria-label="Plein écran" title="Plein écran (F)">⛶</button>
+</nav>
+
+<script>
+const D = {"s1":{"n_brut":218272,"cols_brut":68,"nb_utiles":18,"valeurs_brut":3673897,"cellules_brut":3928896,"n_mtl":197768,"part_mtl":0.9060621609734643,"annees":"2012-2021","n_municipalites":86},"s2":{"doublons_lignes":0,"doublons_id":0,"muncp_vides":7,"reg_adm_graphies":["Montréal (06)","Montréal(06)"],"manquants":[["Vitesse autorisée",36.4],["Configuration de la route",9.5],["Localisation (intersection…)",8.0],["Heure",7.8],["Météo",6.3],["Éclairement",6.0],["État de la chaussée",5.9],["Rue",5.7],["Genre de collision",4.6],["Coordonnées (long./lat.)",0.0]],"graphies_brut":17000,"graphies_net":9948,"hb_variantes":[["HENRI BOURASSA",3104],["HENRI BOURASSA E",668],["BD HENRI BOURASSA",448],["HENRI BOURASSA O",225],["BD HENRI BOURASSA E",182],["HENRI-BOURASSA BOUL",144]],"hb_nb_variantes":88,"hb_brut":3104,"hb_net":5100,"intersections":94740,"n_intersections":18486,"vitesse_zero":692,"loc_non_fiable":5329,"hors_arr":3383,"cols_net":82,"valeurs_net":3331284,"heure_np":15400},"geo":{"type":"FeatureCollection","features":[{"type":"Feature","properties":{"name":"LaSalle","type":"Arrondissement"},"geometry":{"type":"Polygon","coordinates":[[[-73.6661,45.4218],[-73.65539,45.41788],[-73.64359,45.41093],[-73.63873,45.40976],[-73.63417,45.40971],[-73.61462,45.4111],[-73.60656,45.41296],[-73.59742,45.41599],[-73.5915,45.41707],[-73.57334,45.41718],[-73.5617,45.4186],[-73.54845,45.42293],[-73.5398,45.42805],[-73.61176,45.43945],[-73.61019,45.44358],[-73.60477,45.44872],[-73.60679,45.45454],[-73.61367,45.45768],[-73.6217,45.45401],[-73.62886,45.44832],[-73.63173,45.44682],[-73.64712,45.44071],[-73.65377,45.43711],[-73.66586,45.43219],[-73.6661,45.4218]]]}},{"type":"Feature","properties":{"name":"Dollard-des-Ormeaux","type":"Ville liée"},"geometry":{"type":"Polygon","coordinates":[[[-73.84655,45.46257],[-73.81575,45.47834],[-73.81261,45.47522],[-73.79604,45.4831],[-73.7947,45.48173],[-73.76843,45.49445],[-73.77807,45.50087],[-73.78292,45.49929],[-73.78631,45.50142],[-73.78622,45.50199],[-73.7837,45.50324],[-73.79226,45.50517],[-73.79036,45.50395],[-73.80071,45.49901],[-73.80206,45.50031],[-73.81003,45.4968],[-73.81436,45.50129],[-73.81384,45.5016],[-73.8142,45.50199],[-73.81499,45.50193],[-73.81495,45.50274],[-73.81576,45.50262],[-73.81925,45.50618],[-73.83764,45.4977],[-73.8352,45.49453],[-73.85051,45.48674],[-73.84584,45.47951],[-73.85741,45.47366],[-73.84655,45.46257]]]}},{"type":"Feature","properties":{"name":"Côte-Saint-Luc","type":"Ville liée"},"geometry":{"type":"MultiPolygon","coordinates":[[[[-73.68281,45.46318],[-73.68129,45.46215],[-73.68723,45.4554],[-73.67751,45.45273],[-73.67179,45.45269],[-73.66732,45.45757],[-73.65956,45.45458],[-73.65799,45.45594],[-73.66132,45.45722],[-73.65796,45.45953],[-73.65835,45.45982],[-73.65721,45.46012],[-73.65827,45.46145],[-73.65576,45.46295],[-73.64945,45.47038],[-73.64439,45.47394],[-73.66097,45.48115],[-73.66181,45.48024],[-73.66976,45.48371],[-73.67464,45.48196],[-73.67721,45.48369],[-73.68281,45.46318]]],[[[-73.65464,45.48513],[-73.64856,45.49187],[-73.65054,45.49268],[-73.65579,45.48688],[-73.65599,45.48442],[-73.65483,45.48391],[-73.65399,45.48484],[-73.65464,45.48513]]],[[[-73.63883,45.48344],[-73.63914,45.48309],[-73.63072,45.4793],[-73.6304,45.47965],[-73.63883,45.48344]]]]}},{"type":"Feature","properties":{"name":"Villeray-Saint-Michel-Parc-Extension","type":"Arrondissement"},"geometry":{"type":"Polygon","coordinates":[[[-73.62078,45.52365],[-73.61707,45.52768],[-73.61693,45.52861],[-73.6182,45.53032],[-73.62153,45.53112],[-73.61418,45.5386],[-73.61227,45.5422],[-73.60706,45.54794],[-73.60354,45.54636],[-73.58629,45.56615],[-73.60158,45.57275],[-73.60054,45.57402],[-73.60234,45.57427],[-73.62676,45.58547],[-73.632,45.57962],[-73.63291,45.58002],[-73.63361,45.57925],[-73.64536,45.56478],[-73.62174,45.5545],[-73.6286,45.55093],[-73.63376,45.54965],[-73.63618,45.54833],[-73.64038,45.5435],[-73.64862,45.53084],[-73.62277,45.52335],[-73.62215,45.52402],[-73.62078,45.52365]]]}},{"type":"Feature","properties":{"name":"Rosemont-La Petite-Patrie","type":"Arrondissement"},"geometry":{"type":"Polygon","coordinates":[[[-73.5685,45.58144],[-73.57065,45.58147],[-73.57102,45.58092],[-73.57397,45.58193],[-73.57721,45.57898],[-73.57812,45.57807],[-73.57726,45.57767],[-73.58711,45.56641],[-73.58629,45.56615],[-73.60239,45.54758],[-73.60354,45.54636],[-73.60706,45.54794],[-73.61227,45.5422],[-73.61418,45.5386],[-73.62153,45.53112],[-73.61811,45.53027],[-73.61704,45.52909],[-73.61707,45.52768],[-73.61242,45.52562],[-73.60753,45.52813],[-73.60074,45.52856],[-73.59683,45.52979],[-73.58525,45.53923],[-73.58123,45.5411],[-73.57642,45.5416],[-73.55923,45.53992],[-73.55532,45.54736],[-73.55429,45.55685],[-73.55451,45.5651],[-73.54899,45.57346],[-73.55579,45.57575],[-73.55866,45.57818],[-73.5685,45.58144]]]}},{"type":"Feature","properties":{"name":"Hampstead","type":"Ville liée"},"geometry":{"type":"Polygon","coordinates":[[[-73.64446,45.47397],[-73.63961,45.4768],[-73.63567,45.47697],[-73.62991,45.4784],[-73.63117,45.47897],[-73.63082,45.47935],[-73.63914,45.48309],[-73.63883,45.48344],[-73.65116,45.48898],[-73.65464,45.48513],[-73.65399,45.48484],[-73.65483,45.48391],[-73.65599,45.48442],[-73.65596,45.47896],[-73.64446,45.47397]]]}},{"type":"Feature","properties":{"name":"Senneville","type":"Ville liée"},"geometry":{"type":"Polygon","coordinates":[[[-73.9249,45.4406],[-73.93702,45.45096],[-73.97435,45.46643],[-73.98224,45.46246],[-73.9966,45.45749],[-73.99046,45.4454],[-73.98702,45.43652],[-73.98207,45.41679],[-73.98073,45.41521],[-73.97687,45.4132],[-73.96309,45.40894],[-73.96117,45.40758],[-73.96064,45.4058],[-73.95677,45.40971],[-73.95473,45.4079],[-73.94953,45.41387],[-73.95019,45.41722],[-73.95559,45.42324],[-73.95661,45.42589],[-73.95937,45.4271],[-73.95156,45.43595],[-73.94573,45.4331],[-73.94791,45.43593],[-73.9468,45.43638],[-73.94605,45.43523],[-73.94369,45.43626],[-73.9421,45.43796],[-73.93948,45.43669],[-73.93757,45.43729],[-73.93702,45.43671],[-73.93078,45.43871],[-73.93156,45.4399],[-73.92745,45.4412],[-73.92667,45.44001],[-73.9249,45.4406]]]}},{"type":"Feature","properties":{"name":"Le Plateau-Mont-Royal","type":"Arrondissement"},"geometry":{"type":"Polygon","coordinates":[[[-73.59027,45.51578],[-73.58937,45.51679],[-73.57814,45.51164],[-73.58014,45.5082],[-73.57349,45.50497],[-73.57104,45.50877],[-73.56558,45.52108],[-73.56543,45.52314],[-73.56139,45.53584],[-73.55923,45.53992],[-73.57642,45.5416],[-73.58123,45.5411],[-73.58525,45.53923],[-73.59683,45.52979],[-73.60074,45.52856],[-73.60753,45.52813],[-73.61242,45.52562],[-73.59027,45.51578]]]}},{"type":"Feature","properties":{"name":"Sainte-Anne-de-Bellevue","type":"Ville liée"},"geometry":{"type":"Polygon","coordinates":[[[-73.93359,45.39878],[-73.9337,45.40514],[-73.93149,45.41999],[-73.90128,45.43512],[-73.90288,45.4401],[-73.90441,45.4405],[-73.90554,45.44479],[-73.90414,45.44503],[-73.90435,45.44678],[-73.90556,45.44843],[-73.9231,45.44201],[-73.92283,45.44163],[-73.92657,45.44003],[-73.92745,45.4412],[-73.93156,45.4399],[-73.93078,45.43871],[-73.93702,45.43671],[-73.93757,45.43729],[-73.93948,45.43669],[-73.9421,45.43796],[-73.94369,45.43626],[-73.94605,45.43523],[-73.9468,45.43638],[-73.94791,45.43593],[-73.94573,45.4331],[-73.95156,45.43595],[-73.95937,45.4271],[-73.95661,45.42589],[-73.95559,45.42324],[-73.95019,45.41722],[-73.94953,45.41387],[-73.95473,45.4079],[-73.95677,45.40971],[-73.96064,45.4058],[-73.96041,45.40484],[-73.95026,45.40129],[-73.93359,45.39878]]]}},{"type":"Feature","properties":{"name":"Montréal-Ouest","type":"Ville liée"},"geometry":{"type":"Polygon","coordinates":[[[-73.65796,45.45953],[-73.66132,45.45722],[-73.65799,45.45594],[-73.65956,45.45458],[-73.66732,45.45757],[-73.66817,45.45655],[-73.64481,45.4476],[-73.64314,45.44831],[-73.63881,45.44669],[-73.63197,45.44951],[-73.65796,45.45953]]]}},{"type":"Feature","properties":{"name":"Côte-des-Neiges-Notre-Dame-de-Grâce","type":"Arrondissement"},"geometry":{"type":"Polygon","coordinates":[[[-73.6304,45.47965],[-73.63117,45.47897],[-73.62992,45.47837],[-73.63567,45.47697],[-73.63961,45.4768],[-73.64592,45.47328],[-73.64945,45.47038],[-73.65035,45.46873],[-73.65221,45.46763],[-73.65576,45.46295],[-73.65827,45.46145],[-73.6572,45.46014],[-73.65844,45.45971],[-73.6353,45.45078],[-73.63146,45.45276],[-73.6262,45.45749],[-73.61996,45.46175],[-73.61161,45.46476],[-73.60259,45.46905],[-73.59648,45.47332],[-73.59513,45.47645],[-73.59847,45.4741],[-73.61438,45.48062],[-73.61238,45.48261],[-73.61722,45.48479],[-73.61529,45.48679],[-73.61842,45.48821],[-73.61841,45.48898],[-73.61476,45.49303],[-73.61161,45.49171],[-73.6094,45.49405],[-73.60839,45.49367],[-73.60684,45.49527],[-73.60547,45.4949],[-73.59912,45.50086],[-73.594,45.50353],[-73.60226,45.5068],[-73.6033,45.50566],[-73.61305,45.51046],[-73.61826,45.5047],[-73.61895,45.50511],[-73.61604,45.50836],[-73.61792,45.50919],[-73.61693,45.51028],[-73.61888,45.51114],[-73.61764,45.51251],[-73.62667,45.51656],[-73.6289,45.51405],[-73.63464,45.51565],[-73.63589,45.51418],[-73.63665,45.5144],[-73.64167,45.50754],[-73.64224,45.50546],[-73.64573,45.5016],[-73.6516,45.50431],[-73.65639,45.50372],[-73.65997,45.5047],[-73.66058,45.50243],[-73.66245,45.50221],[-73.66175,45.49922],[-73.66372,45.49911],[-73.65618,45.49433],[-73.66586,45.48676],[-73.66804,45.48681],[-73.67513,45.49127],[-73.67721,45.48369],[-73.67464,45.48196],[-73.66976,45.48371],[-73.66181,45.48024],[-73.66097,45.48115],[-73.65596,45.47896],[-73.65579,45.48688],[-73.65054,45.49268],[-73.64856,45.49187],[-73.65116,45.48898],[-73.6304,45.47965]]]}},{"type":"Feature","properties":{"name":"L'Île-Bizard-Sainte-Geneviève","type":"Arrondissement"},"geometry":{"type":"Polygon","coordinates":[[[-73.85318,45.51149],[-73.8561,45.51341],[-73.85658,45.51507],[-73.86175,45.51754],[-73.86357,45.51998],[-73.87833,45.52061],[-73.88315,45.52218],[-73.89008,45.52201],[-73.89239,45.52279],[-73.89614,45.52555],[-73.90769,45.52228],[-73.91048,45.52097],[-73.91944,45.51374],[-73.93337,45.50755],[-73.95363,45.48851],[-73.96743,45.47157],[-73.97435,45.46643],[-73.93589,45.47481],[-73.93301,45.47444],[-73.9309,45.47568],[-73.92501,45.47542],[-73.92094,45.47205],[-73.91962,45.46982],[-73.91815,45.469],[-73.91723,45.46605],[-73.91512,45.46425],[-73.90121,45.46598],[-73.89469,45.46944],[-73.88853,45.47056],[-73.88562,45.47317],[-73.882,45.47525],[-73.87829,45.47048],[-73.87121,45.4733],[-73.87296,45.47561],[-73.85876,45.48731],[-73.86018,45.48987],[-73.86131,45.49009],[-73.86074,45.49105],[-73.86107,45.49178],[-73.85715,45.49661],[-73.85783,45.4978],[-73.86072,45.49989],[-73.86117,45.50105],[-73.85841,45.50437],[-73.85874,45.50751],[-73.85509,45.50938],[-73.85318,45.51149]]]}},{"type":"Feature","properties":{"name":"Beaconsfield","type":"Ville liée"},"geometry":{"type":"Polygon","coordinates":[[[-73.81573,45.39257],[-73.83181,45.4286],[-73.83833,45.44545],[-73.85204,45.44553],[-73.86485,45.43905],[-73.86851,45.44286],[-73.87159,45.44134],[-73.8728,45.44256],[-73.87686,45.44145],[-73.87609,45.43848],[-73.87874,45.43817],[-73.87983,45.43976],[-73.8819,45.43884],[-73.88114,45.43669],[-73.88324,45.43614],[-73.8837,45.43742],[-73.88519,45.43747],[-73.89352,45.43539],[-73.89392,45.4366],[-73.90132,45.4353],[-73.89567,45.41444],[-73.89344,45.41024],[-73.88622,45.40989],[-73.87913,45.40846],[-73.85621,45.40126],[-73.84501,45.39671],[-73.82218,45.3854],[-73.81573,45.39257]]]}},{"type":"Feature","properties":{"name":"Anjou","type":"Arrondissement"},"geometry":{"type":"Polygon","coordinates":[[[-73.56834,45.63421],[-73.59601,45.61546],[-73.60232,45.6126],[-73.60166,45.61197],[-73.60314,45.61113],[-73.5771,45.59978],[-73.57731,45.59937],[-73.54895,45.59031],[-73.54646,45.59399],[-73.54815,45.59457],[-73.54731,45.59542],[-73.54581,45.59489],[-73.54385,45.59809],[-73.54483,45.59955],[-73.54448,45.60065],[-73.54525,45.6011],[-73.54473,45.60191],[-73.5407,45.60068],[-73.5398,45.60181],[-73.54295,45.6032],[-73.54218,45.60418],[-73.53659,45.60214],[-73.53652,45.60263],[-73.53755,45.60518],[-73.54158,45.60693],[-73.54083,45.60784],[-73.54157,45.60816],[-73.54108,45.60951],[-73.54534,45.61074],[-73.54459,45.6122],[-73.54632,45.6127],[-73.5441,45.61505],[-73.53787,45.61391],[-73.5355,45.6199],[-73.56834,45.63421]]]}},{"type":"Feature","properties":{"name":"Verdun","type":"Arrondissement"},"geometry":{"type":"Polygon","coordinates":[[[-73.5398,45.42805],[-73.53347,45.43315],[-73.5297,45.43715],[-73.52603,45.44229],[-73.52322,45.44788],[-73.52036,45.45649],[-73.51881,45.46448],[-73.5194,45.46796],[-73.52167,45.47324],[-73.5349,45.47624],[-73.53891,45.47653],[-73.54206,45.47535],[-73.55088,45.46976],[-73.55382,45.46867],[-73.56848,45.47439],[-73.5723,45.47431],[-73.5714,45.47254],[-73.57227,45.4665],[-73.57608,45.46653],[-73.57597,45.46773],[-73.57746,45.4678],[-73.57876,45.46758],[-73.57886,45.46648],[-73.58073,45.46656],[-73.58102,45.46347],[-73.5803,45.45929],[-73.5816,45.4552],[-73.5894,45.44797],[-73.59054,45.44779],[-73.59943,45.4375],[-73.5398,45.42805]]]}},{"type":"Feature","properties":{"name":"Le Sud-Ouest","type":"Arrondissement"},"geometry":{"type":"Polygon","coordinates":[[[-73.58154,45.48674],[-73.58061,45.48557],[-73.58512,45.48225],[-73.58664,45.48236],[-73.59513,45.47645],[-73.59648,45.47332],[-73.60259,45.46905],[-73.61161,45.46476],[-73.61996,45.46175],[-73.6262,45.45749],[-73.63146,45.45276],[-73.6353,45.45078],[-73.62886,45.44832],[-73.62177,45.45397],[-73.61367,45.45768],[-73.60679,45.45454],[-73.60477,45.44872],[-73.61019,45.44358],[-73.61176,45.43945],[-73.59943,45.4375],[-73.59054,45.44779],[-73.5894,45.44797],[-73.5816,45.4552],[-73.5803,45.45929],[-73.58102,45.46347],[-73.58073,45.46656],[-73.57886,45.46648],[-73.57876,45.46758],[-73.57746,45.4678],[-73.57597,45.46773],[-73.57608,45.46653],[-73.57227,45.4665],[-73.5714,45.47254],[-73.5723,45.47431],[-73.56848,45.47439],[-73.55382,45.46867],[-73.55088,45.46976],[-73.54206,45.47535],[-73.53891,45.47653],[-73.5349,45.47624],[-73.52167,45.47324],[-73.52954,45.49157],[-73.53987,45.48807],[-73.54947,45.49006],[-73.55281,45.4917],[-73.55537,45.49572],[-73.56138,45.4983],[-73.5672,45.4901],[-73.57306,45.4929],[-73.58154,45.48674]]]}},{"type":"Feature","properties":{"name":"Mercier-Hochelaga-Maisonneuve","type":"Arrondissement"},"geometry":{"type":"Polygon","coordinates":[[[-73.5685,45.58144],[-73.55866,45.57818],[-73.55579,45.57575],[-73.54899,45.57346],[-73.55451,45.5651],[-73.55429,45.55685],[-73.55532,45.54736],[-73.55923,45.53992],[-73.54868,45.53862],[-73.54454,45.53407],[-73.54329,45.53182],[-73.5406,45.53131],[-73.53011,45.53479],[-73.51314,45.55229],[-73.52201,45.55519],[-73.51858,45.55867],[-73.5191,45.55892],[-73.52084,45.55715],[-73.52172,45.55762],[-73.52064,45.56038],[-73.52361,45.55678],[-73.52532,45.55714],[-73.51807,45.56614],[-73.51549,45.56751],[-73.51594,45.56766],[-73.5156,45.5683],[-73.51751,45.56906],[-73.51383,45.57098],[-73.50918,45.57577],[-73.50591,45.58053],[-73.50464,45.584],[-73.50568,45.58446],[-73.50393,45.58774],[-73.50556,45.59206],[-73.50688,45.59184],[-73.5073,45.59268],[-73.50948,45.60077],[-73.50885,45.60564],[-73.50688,45.61065],[-73.53719,45.61584],[-73.53787,45.61391],[-73.5441,45.61505],[-73.54632,45.6127],[-73.54459,45.6122],[-73.54534,45.61074],[-73.54108,45.60951],[-73.54157,45.60816],[-73.54083,45.60784],[-73.54158,45.60693],[-73.53755,45.60518],[-73.53659,45.60214],[-73.54218,45.60418],[-73.54295,45.6032],[-73.5398,45.60181],[-73.5407,45.60068],[-73.54473,45.60191],[-73.54525,45.6011],[-73.54448,45.60065],[-73.54483,45.59955],[-73.54385,45.59809],[-73.54581,45.59489],[-73.54731,45.59542],[-73.54815,45.59457],[-73.54646,45.59399],[-73.54895,45.59031],[-73.56941,45.59714],[-73.56845,45.59181],[-73.56642,45.58842],[-73.56422,45.58724],[-73.56395,45.58499],[-73.56616,45.58426],[-73.56478,45.583],[-73.5685,45.58144]]]}},{"type":"Feature","properties":{"name":"Montréal-Est","type":"Ville liée"},"geometry":{"type":"Polygon","coordinates":[[[-73.56834,45.63421],[-73.5355,45.6199],[-73.53719,45.61584],[-73.49946,45.60937],[-73.49665,45.61635],[-73.49486,45.61887],[-73.48945,45.62393],[-73.48404,45.63169],[-73.52141,45.63769],[-73.54485,45.64839],[-73.55452,45.64324],[-73.56834,45.63421]]]}},{"type":"Feature","properties":{"name":"Lachine","type":"Arrondissement"},"geometry":{"type":"Polygon","coordinates":[[[-73.6661,45.4218],[-73.66586,45.43219],[-73.65377,45.43711],[-73.64712,45.44071],[-73.63244,45.4465],[-73.62914,45.44842],[-73.63197,45.44951],[-73.63881,45.44669],[-73.64314,45.44831],[-73.64481,45.4476],[-73.66817,45.45655],[-73.67179,45.45269],[-73.67751,45.45273],[-73.68723,45.4554],[-73.68129,45.46215],[-73.6933,45.47033],[-73.69486,45.46466],[-73.70793,45.47346],[-73.72481,45.46094],[-73.72079,45.44885],[-73.7223,45.44888],[-73.7193,45.43943],[-73.72003,45.43897],[-73.72081,45.43933],[-73.72085,45.43853],[-73.71584,45.42227],[-73.68698,45.42315],[-73.67181,45.42257],[-73.6661,45.4218]]]}},{"type":"Feature","properties":{"name":"Saint-Léonard","type":"Arrondissement"},"geometry":{"type":"Polygon","coordinates":[[[-73.5685,45.58144],[-73.56478,45.583],[-73.56616,45.58426],[-73.56395,45.58499],[-73.56422,45.58724],[-73.56642,45.58842],[-73.56845,45.59181],[-73.56902,45.59354],[-73.56868,45.59488],[-73.5697,45.5966],[-73.57732,45.59937],[-73.5771,45.59978],[-73.60314,45.61113],[-73.60403,45.61065],[-73.60352,45.61017],[-73.60476,45.6095],[-73.60608,45.61075],[-73.60914,45.60818],[-73.62961,45.58382],[-73.62882,45.58325],[-73.62676,45.58547],[-73.62424,45.58464],[-73.60234,45.57427],[-73.60054,45.57402],[-73.60158,45.57275],[-73.58714,45.56637],[-73.57726,45.57767],[-73.57812,45.57807],[-73.57397,45.58193],[-73.57102,45.58092],[-73.57065,45.58147],[-73.5685,45.58144]]]}},{"type":"Feature","properties":{"name":"Montréal-Nord","type":"Arrondissement"},"geometry":{"type":"Polygon","coordinates":[[[-73.60403,45.61065],[-73.60166,45.61197],[-73.62464,45.63368],[-73.63043,45.6286],[-73.63425,45.62376],[-73.63832,45.61743],[-73.63999,45.61154],[-73.64523,45.60099],[-73.65067,45.59583],[-73.65847,45.58512],[-73.63651,45.576],[-73.63291,45.58002],[-73.632,45.57962],[-73.62951,45.58238],[-73.62882,45.58325],[-73.62961,45.58382],[-73.60921,45.6081],[-73.60608,45.61075],[-73.60476,45.6095],[-73.60352,45.61017],[-73.60403,45.61065]]]}},{"type":"Feature","properties":{"name":"Outremont","type":"Arrondissement"},"geometry":{"type":"Polygon","coordinates":[[[-73.59027,45.51578],[-73.61728,45.52778],[-73.62667,45.51656],[-73.61764,45.51251],[-73.61888,45.51114],[-73.61693,45.51028],[-73.61792,45.50919],[-73.61604,45.50836],[-73.61895,45.50511],[-73.61826,45.5047],[-73.61305,45.51046],[-73.6033,45.50566],[-73.60226,45.5068],[-73.59575,45.50433],[-73.59153,45.50813],[-73.5942,45.51018],[-73.59394,45.51078],[-73.59671,45.51158],[-73.59694,45.51304],[-73.5989,45.51311],[-73.59737,45.51445],[-73.5916,45.51451],[-73.59027,45.51578]]]}},{"type":"Feature","properties":{"name":"L'Île-Dorval","type":"Ville liée"},"geometry":{"type":"Polygon","coordinates":[[[-73.74403,45.43375],[-73.74626,45.43258],[-73.74573,45.43164],[-73.7399,45.43059],[-73.73756,45.43224],[-73.73705,45.43341],[-73.74403,45.43375]]]}},{"type":"Feature","properties":{"name":"Mont-Royal","type":"Ville liée"},"geometry":{"type":"Polygon","coordinates":[[[-73.67721,45.48369],[-73.67513,45.49127],[-73.66804,45.48681],[-73.66586,45.48676],[-73.65618,45.49433],[-73.66372,45.49911],[-73.66175,45.49922],[-73.66245,45.50221],[-73.66058,45.50243],[-73.65997,45.5047],[-73.65639,45.50372],[-73.6516,45.50431],[-73.64573,45.5016],[-73.64224,45.50546],[-73.64167,45.50754],[-73.63665,45.5144],[-73.63589,45.51418],[-73.63464,45.51565],[-73.6289,45.51405],[-73.62078,45.52365],[-73.62215,45.52402],[-73.62277,45.52335],[-73.64819,45.53072],[-73.66464,45.50443],[-73.68119,45.49126],[-73.68584,45.48946],[-73.67721,45.48369]]]}},{"type":"Feature","properties":{"name":"Pointe-Claire","type":"Ville liée"},"geometry":{"type":"Polygon","coordinates":[[[-73.81573,45.39257],[-73.80407,45.40257],[-73.78968,45.41149],[-73.77848,45.41632],[-73.76847,45.41859],[-73.78228,45.45445],[-73.78002,45.45487],[-73.78332,45.46376],[-73.78462,45.46508],[-73.78029,45.46716],[-73.79604,45.4831],[-73.81261,45.47522],[-73.81575,45.47834],[-73.84655,45.46257],[-73.83386,45.44973],[-73.83616,45.44975],[-73.83213,45.44538],[-73.83833,45.44545],[-73.83181,45.4286],[-73.81573,45.39257]]]}},{"type":"Feature","properties":{"name":"Dorval","type":"Ville liée"},"geometry":{"type":"Polygon","coordinates":[[[-73.71584,45.42227],[-73.72085,45.43853],[-73.72081,45.43933],[-73.72003,45.43897],[-73.7193,45.43943],[-73.7223,45.44888],[-73.72079,45.44885],[-73.72481,45.46094],[-73.70793,45.47346],[-73.72247,45.48275],[-73.75075,45.4606],[-73.76276,45.46825],[-73.76236,45.46856],[-73.76839,45.47496],[-73.76616,45.47676],[-73.7742,45.48181],[-73.7681,45.48476],[-73.768,45.48542],[-73.76612,45.48664],[-73.76704,45.48917],[-73.76442,45.49039],[-73.76843,45.49445],[-73.79457,45.48179],[-73.78029,45.46716],[-73.78462,45.46508],[-73.78332,45.46376],[-73.78002,45.45487],[-73.78228,45.45445],[-73.76847,45.41859],[-73.71584,45.42227]],[[-73.74626,45.43258],[-73.74403,45.43375],[-73.73705,45.43341],[-73.73756,45.43224],[-73.7399,45.43059],[-73.74573,45.43164],[-73.74626,45.43258]]]}},{"type":"Feature","properties":{"name":"Pierrefonds-Roxboro","type":"Arrondissement"},"geometry":{"type":"Polygon","coordinates":[[[-73.90435,45.44678],[-73.90234,45.4475],[-73.90147,45.44635],[-73.89808,45.44754],[-73.89359,45.44653],[-73.88836,45.44952],[-73.88467,45.45248],[-73.8814,45.45265],[-73.86579,45.46011],[-73.86706,45.4614],[-73.85993,45.46558],[-73.86041,45.466],[-73.85456,45.4706],[-73.85741,45.47366],[-73.84584,45.47951],[-73.85051,45.48674],[-73.8352,45.49453],[-73.83764,45.4977],[-73.81925,45.50618],[-73.81576,45.50262],[-73.81495,45.50274],[-73.81499,45.50193],[-73.8142,45.50199],[-73.81384,45.5016],[-73.81436,45.50129],[-73.81003,45.4968],[-73.80206,45.50031],[-73.80071,45.49901],[-73.79036,45.50395],[-73.79226,45.50517],[-73.7837,45.50324],[-73.78622,45.50199],[-73.78631,45.50142],[-73.78292,45.49929],[-73.77818,45.5009],[-73.77362,45.4982],[-73.77168,45.49911],[-73.77388,45.50051],[-73.77091,45.50147],[-73.77253,45.50251],[-73.76925,45.50397],[-73.76724,45.5027],[-73.76391,45.50341],[-73.76097,45.50155],[-73.75949,45.5027],[-73.75831,45.50199],[-73.75174,45.50431],[-73.76369,45.51191],[-73.77149,45.51133],[-73.79356,45.51226],[-73.79585,45.51274],[-73.79963,45.51533],[-73.81065,45.51774],[-73.82015,45.5159],[-73.83026,45.51872],[-73.84437,45.51856],[-73.84732,45.51669],[-73.8505,45.51258],[-73.85318,45.51149],[-73.85509,45.50938],[-73.85874,45.50751],[-73.85841,45.50437],[-73.86117,45.50105],[-73.86072,45.49989],[-73.85783,45.4978],[-73.85715,45.49661],[-73.86107,45.49178],[-73.86074,45.49105],[-73.86132,45.49012],[-73.86018,45.48987],[-73.85876,45.48731],[-73.87296,45.47561],[-73.87121,45.4733],[-73.87617,45.47128],[-73.87829,45.47048],[-73.882,45.47525],[-73.88562,45.47317],[-73.88853,45.47056],[-73.89469,45.46944],[-73.90121,45.46598],[-73.91512,45.46425],[-73.91723,45.46605],[-73.91815,45.469],[-73.91962,45.46982],[-73.92094,45.47205],[-73.92501,45.47542],[-73.9309,45.47568],[-73.93301,45.47444],[-73.93589,45.47481],[-73.97435,45.46643],[-73.93702,45.45096],[-73.9249,45.4406],[-73.92283,45.44163],[-73.9231,45.44201],[-73.90796,45.44772],[-73.90556,45.44843],[-73.90435,45.44678]]]}},{"type":"Feature","properties":{"name":"Rivière-des-Prairies-Pointe-aux-Trembles","type":"Arrondissement"},"geometry":{"type":"Polygon","coordinates":[[[-73.59601,45.61546],[-73.55452,45.64324],[-73.54485,45.64839],[-73.52141,45.63769],[-73.48404,45.63169],[-73.47868,45.63784],[-73.47761,45.64071],[-73.47731,45.64391],[-73.47829,45.64821],[-73.48291,45.65486],[-73.48578,45.66254],[-73.48659,45.66805],[-73.48618,45.68262],[-73.48439,45.68711],[-73.47932,45.69344],[-73.47744,45.69896],[-73.47448,45.70039],[-73.47478,45.70162],[-73.47387,45.70492],[-73.47456,45.70681],[-73.47535,45.70758],[-73.48094,45.70467],[-73.48892,45.70234],[-73.49078,45.70266],[-73.49294,45.70497],[-73.49441,45.70524],[-73.51666,45.70064],[-73.52148,45.69887],[-73.52515,45.69619],[-73.52665,45.69427],[-73.53101,45.6853],[-73.53866,45.6788],[-73.54243,45.67679],[-73.55209,45.67374],[-73.5659,45.66505],[-73.58479,45.65673],[-73.60097,45.64816],[-73.60877,45.64541],[-73.62464,45.63368],[-73.60232,45.6126],[-73.59601,45.61546]]]}},{"type":"Feature","properties":{"name":"Ahuntsic-Cartierville","type":"Arrondissement"},"geometry":{"type":"Polygon","coordinates":[[[-73.6543,45.58363],[-73.65552,45.58157],[-73.6599,45.57862],[-73.66073,45.57751],[-73.66116,45.575],[-73.66183,45.5755],[-73.66165,45.57728],[-73.66061,45.57927],[-73.65968,45.58044],[-73.65759,45.58128],[-73.65681,45.58247],[-73.66054,45.58058],[-73.66578,45.57437],[-73.66604,45.57364],[-73.66481,45.57278],[-73.66394,45.57298],[-73.66241,45.57499],[-73.66111,45.57472],[-73.66264,45.56893],[-73.66359,45.56795],[-73.66344,45.56545],[-73.66435,45.56434],[-73.66737,45.56341],[-73.67192,45.56016],[-73.67333,45.5583],[-73.67421,45.55528],[-73.6791,45.55014],[-73.67926,45.54868],[-73.67993,45.54941],[-73.68389,45.54879],[-73.68605,45.5493],[-73.68866,45.54766],[-73.70059,45.54661],[-73.7024,45.54564],[-73.70249,45.54473],[-73.70692,45.54371],[-73.70786,45.54229],[-73.70927,45.54318],[-73.71332,45.53988],[-73.71613,45.53869],[-73.72129,45.53793],[-73.72979,45.5322],[-73.73812,45.5296],[-73.74125,45.52745],[-73.74663,45.5204],[-73.74868,45.51933],[-73.75358,45.51894],[-73.75588,45.51814],[-73.76032,45.51386],[-73.76369,45.51191],[-73.75517,45.50649],[-73.72851,45.51611],[-73.7359,45.52073],[-73.73174,45.52367],[-73.72806,45.52135],[-73.72169,45.52675],[-73.71852,45.52474],[-73.7173,45.52569],[-73.71463,45.52399],[-73.71309,45.52516],[-73.70921,45.52306],[-73.69477,45.52818],[-73.6871,45.52867],[-73.68498,45.53016],[-73.67359,45.53236],[-73.66987,45.53187],[-73.65075,45.5263],[-73.64819,45.53072],[-73.64862,45.53084],[-73.64079,45.54291],[-73.63643,45.54809],[-73.634,45.54956],[-73.62854,45.55096],[-73.62174,45.5545],[-73.64536,45.56478],[-73.63624,45.57589],[-73.6543,45.58363]]]}},{"type":"Feature","properties":{"name":"Saint-Laurent","type":"Arrondissement"},"geometry":{"type":"Polygon","coordinates":[[[-73.68281,45.46318],[-73.67721,45.48369],[-73.68584,45.48946],[-73.68119,45.49126],[-73.66464,45.50443],[-73.65075,45.5263],[-73.66987,45.53187],[-73.67359,45.53236],[-73.68498,45.53016],[-73.6871,45.52867],[-73.69477,45.52818],[-73.70921,45.52306],[-73.71309,45.52516],[-73.71463,45.52399],[-73.7173,45.52569],[-73.71852,45.52474],[-73.72169,45.52675],[-73.72806,45.52135],[-73.73174,45.52367],[-73.7359,45.52073],[-73.72851,45.51611],[-73.75517,45.50649],[-73.75174,45.50431],[-73.75292,45.50355],[-73.75831,45.50199],[-73.75949,45.5027],[-73.76097,45.50155],[-73.76391,45.50341],[-73.76724,45.5027],[-73.76925,45.50397],[-73.77253,45.50251],[-73.77091,45.50147],[-73.77388,45.50051],[-73.77168,45.49911],[-73.77362,45.4982],[-73.76971,45.49571],[-73.76442,45.49039],[-73.76704,45.48917],[-73.76608,45.48704],[-73.76694,45.48576],[-73.7742,45.48181],[-73.76616,45.47676],[-73.76839,45.47496],[-73.76236,45.46856],[-73.76276,45.46825],[-73.75075,45.4606],[-73.72247,45.48275],[-73.69486,45.46466],[-73.6933,45.47033],[-73.68281,45.46318]]]}},{"type":"Feature","properties":{"name":"Ville-Marie","type":"Arrondissement"},"geometry":{"type":"Polygon","coordinates":[[[-73.51923,45.49519],[-73.52048,45.49924],[-73.51991,45.49933],[-73.53023,45.53257],[-73.53011,45.53479],[-73.5406,45.53131],[-73.54329,45.53182],[-73.54454,45.53407],[-73.54868,45.53862],[-73.55923,45.53992],[-73.56139,45.53584],[-73.56543,45.52314],[-73.56558,45.52108],[-73.57104,45.50877],[-73.57349,45.50497],[-73.58014,45.5082],[-73.57814,45.51164],[-73.58937,45.51679],[-73.5916,45.51451],[-73.59737,45.51445],[-73.5989,45.51311],[-73.59694,45.51304],[-73.59671,45.51158],[-73.59394,45.51078],[-73.5942,45.51018],[-73.59153,45.50813],[-73.59575,45.50433],[-73.59421,45.50329],[-73.59912,45.50086],[-73.60547,45.4949],[-73.60277,45.495],[-73.60288,45.49451],[-73.60094,45.49428],[-73.60124,45.4937],[-73.59648,45.49171],[-73.5957,45.49262],[-73.58257,45.4884],[-73.58313,45.48813],[-73.58154,45.48674],[-73.57306,45.4929],[-73.5672,45.4901],[-73.56138,45.4983],[-73.55527,45.49564],[-73.55326,45.49219],[-73.55128,45.49066],[-73.53987,45.48807],[-73.51923,45.49519]]]}},{"type":"Feature","properties":{"name":"Kirkland","type":"Ville liée"},"geometry":{"type":"Polygon","coordinates":[[[-73.90435,45.44678],[-73.90414,45.44503],[-73.90554,45.44479],[-73.90441,45.4405],[-73.90297,45.44023],[-73.90132,45.4353],[-73.90023,45.43562],[-73.90011,45.43518],[-73.89392,45.4366],[-73.89352,45.43539],[-73.88519,45.43747],[-73.8837,45.43742],[-73.88324,45.43614],[-73.88114,45.43669],[-73.8819,45.43884],[-73.87983,45.43976],[-73.87935,45.43847],[-73.87706,45.43798],[-73.87596,45.43868],[-73.87686,45.44145],[-73.8728,45.44256],[-73.87159,45.44134],[-73.86851,45.44286],[-73.86485,45.43905],[-73.85204,45.44553],[-73.83213,45.44538],[-73.83616,45.44975],[-73.83386,45.44973],[-73.85456,45.4706],[-73.86041,45.466],[-73.85993,45.46558],[-73.86706,45.4614],[-73.86579,45.46011],[-73.8814,45.45265],[-73.88467,45.45248],[-73.88836,45.44952],[-73.89359,45.44653],[-73.89808,45.44754],[-73.90147,45.44635],[-73.90234,45.4475],[-73.90435,45.44678]]]}},{"type":"Feature","properties":{"name":"Baie-D'Urfé","type":"Ville liée"},"geometry":{"type":"Polygon","coordinates":[[[-73.93359,45.39878],[-73.92335,45.39824],[-73.9164,45.3989],[-73.91349,45.40024],[-73.90473,45.40658],[-73.89963,45.40879],[-73.89344,45.41024],[-73.89567,45.41444],[-73.90128,45.43512],[-73.93149,45.41999],[-73.9337,45.40514],[-73.93359,45.39878]]]}},{"type":"Feature","properties":{"name":"Westmount","type":"Ville liée"},"geometry":{"type":"Polygon","coordinates":[[[-73.58061,45.48557],[-73.58313,45.48813],[-73.58257,45.4884],[-73.5957,45.49262],[-73.59648,45.49171],[-73.60124,45.4937],[-73.60094,45.49428],[-73.60288,45.49451],[-73.60277,45.495],[-73.60684,45.49527],[-73.60839,45.49367],[-73.6094,45.49405],[-73.61161,45.49171],[-73.61476,45.49303],[-73.61841,45.48898],[-73.61842,45.48821],[-73.61529,45.48679],[-73.61722,45.48479],[-73.61238,45.48261],[-73.61438,45.48062],[-73.59847,45.4741],[-73.58664,45.48236],[-73.58512,45.48225],[-73.58061,45.48557]]]}}]},"villes_liees":["Dollard-des-Ormeaux","Côte-Saint-Luc","Hampstead","Senneville","Sainte-Anne-de-Bellevue","Montréal-Ouest","Beaconsfield","Montréal-Est","L'Île-Dorval","Mont-Royal","Pointe-Claire","Dorval","Kirkland","Baie-D'Urfé","Westmount"],"kpi":{"collisions":197768,"par_an":19776.8,"par_1000_hab":10.335076854095584,"victimes":53941,"deces":234,"blesses_graves":1772,"kg":1859,"part_intersection":0.3930362849399296,"taux_moyen":9.399902916548685,"vuln_part_n":0.09388778771085313,"vuln_part_kg":0.5868746637977407,"inter_part_n":0.38919845475506654,"inter_part_kg":0.5911780527165142}};
+const nf = new Intl.NumberFormat('fr-CA');
+const nf1 = new Intl.NumberFormat('fr-CA', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const $ = id => document.getElementById(id);
+const S1 = D.s1, S2 = D.s2, K = D.kpi;
+const M = x => nf1.format(x / 1e6) + ' M';
+
+// ---------- diapositive 1
+$('s1-annees').textContent = S1.annees;
+$('s1-cellules').textContent = `Sur les ${S1.nb_utiles} variables utiles : ${nf.format(S1.n_brut)} enregistrements × ${S1.nb_utiles} = ${M(S1.cellules_brut)} de cellules, dont ${M(S1.valeurs_brut)} renseignées (${Math.round(S1.valeurs_brut / S1.cellules_brut * 100)} %).`;
+$('s1-chiffres').innerHTML = [
+  [nf.format(S1.n_brut), 'enregistrements (collisions)'],
+  [S1.nb_utiles, `variables utiles (sur ${S1.cols_brut} champs)`],
+  [M(S1.valeurs_brut), `valeurs renseignées (${S1.nb_utiles} variables utiles)`],
+  ['10 ans', S1.annees],
+].map(([v, l]) => `<div class="chiffre"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('');
+$('s1-filtre').innerHTML = `<div class="e"><div class="v">${nf.format(S1.n_brut)}</div><div class="small muted">collisions, ${S1.n_municipalites} municipalités</div></div>
+  <div class="fl">→</div>
+  <div class="e"><div class="v" style="color:var(--s1)">${nf.format(S1.n_mtl)}</div><div class="small muted">Ville de Montréal (${Math.round(S1.part_mtl * 100)} %), aucun échantillonnage</div></div>`;
+
+// ---------- diapositive 2
+$('s2-checks').innerHTML = [
+  ['ok', `Doublons : ${S2.doublons_lignes} ligne identique, ${S2.doublons_id} identifiant répété`],
+  ['ok', 'Date, jour de la semaine et année : 0 incohérence'],
+  ['ok', 'GRAVITÉ et nombre de victimes : 0 écart'],
+  ['wa', `${S2.muncp_vides} codes de municipalité vides`],
+  ['wa', `${nf.format(S2.vitesse_zero)} vitesses autorisées à 0 km/h (impossible)`],
+  ['wa', `Formats incohérents : « ${S2.reg_adm_graphies.join(' » / « ')} » ; ${nf.format(S2.graphies_brut)} graphies de rue`],
+  ['wa', `${nf.format(S2.loc_non_fiable)} collisions placées au centre du poste de quartier (précision nulle)`],
+].map(([c, t]) => `<li><span class="${c}">${c === 'ok' ? '✓' : '!'}</span><span>${t}</span></li>`).join('');
+const maxM = Math.max(...S2.manquants.map(m => m[1]));
+$('s2-bars').innerHTML = S2.manquants.map(([k, v]) =>
+  `<span>${k}</span><span class="track"><span class="fill" style="display:block;width:${v / maxM * 100}%"></span></span><span class="val">${nf1.format(v)} %</span>`).join('');
+$('s2-steps').innerHTML = [
+  ['Arrondissement de chaque collision', 'point dans polygone (coordonnées × GeoJSON) : analyse par territoire'],
+  [`${S2.muncp_vides} codes de municipalité complétés`, 'déduits de l\'arrondissement, code validé dans MUN.csv'],
+  [`Filtre Ville de Montréal : ${nf.format(S1.n_mtl)} lignes`, 'villes liées et hors île retirées'],
+  ['6 colonnes retirées', 'constantes après le filtre ou vides à plus de 99 %'],
+  ['Types convertis, MOIS, SAISON, HEURE', `${nf.format(S2.vitesse_zero)} vitesses à 0 → valeur manquante`],
+  ['Indicateurs de gravité', 'avec victimes, mortelle ou grave, bilan routier'],
+  ['8 variables codées décodées', 'codes SAAQ → libellés lisibles (documentation)'],
+  ['Fiabilité de la localisation', `${nf.format(S2.loc_non_fiable)} points exclus de la carte de chaleur`],
+  ['Rues harmonisées, clé d\'intersection', `${nf.format(S2.intersections)} collisions à une intersection nommée`],
+].map(([t, u]) => `<li><div><b>${t}</b><br><span>${u}</span></div></li>`).join('');
+$('s2-resultat').innerHTML = `Résultat : <b>${nf.format(S1.n_mtl)} lignes, ${M(S2.valeurs_net)} valeurs renseignées</b> sur les ${S1.nb_utiles} variables utiles (seuil demandé : 700 000).`;
+$('s2-ab').innerHTML = `<thead><tr><th>Graphie dans le fichier brut</th><th class="n">Collisions</th></tr></thead><tbody>`
+  + S2.hb_variantes.map(([k, v]) => `<tr><td><span class="code">${k}</span></td><td class="n">${nf.format(v)}</td></tr>`).join('')
+  + `<tr><td class="muted">… ${S2.hb_nb_variantes - S2.hb_variantes.length} autres graphies</td><td class="n muted">${nf.format(S2.hb_net - S2.hb_variantes.reduce((a, b) => a + b[1], 0))}</td></tr></tbody>`;
+$('s2-apres').innerHTML = `<div><div class="v">${nf.format(S2.hb_brut)}</div><div class="l">avant : graphie exacte « HENRI BOURASSA »</div></div>
+  <div class="muted" style="font-size:22px">→</div>
+  <div><div class="v hi">${nf.format(S2.hb_net)}</div><div class="l">après : une seule rue (+${Math.round((S2.hb_net / S2.hb_brut - 1) * 100)} %)</div></div>`;
+$('s2-limites').innerHTML = [
+  `Vitesse autorisée inconnue pour ${nf1.format(S2.manquants[0][1])} % des collisions ; heure inconnue pour ${nf1.format(S2.manquants.find(m => m[0] === 'Heure')[1])} %`,
+  'Dommages sous le seuil de 2 000 $ : baisse de moitié en 2014, cause non documentée',
+  'Ni débits de circulation ni longueur des rues : les nombres reflètent aussi l\'exposition',
+  'Harmonisation automatique : quelques graphies rares peuvent subsister',
+].map(t => `<li>${t}</li>`).join('');
+
+// ---------- diapositive 4
+$('s4-pipeline').innerHTML = [
+  ['etape', 'Sources', `<span class="code">collisions_routieres.csv</span> <span class="code">MUN.csv</span> <span class="code">GeoJSON</span>`],
+  ['etape script', 'Traitement.py', '9 traitements, contrôles et exemples affichés'],
+  ['etape', 'CSV nettoyé', `${nf.format(S1.n_mtl)} × ${S2.cols_net}`],
+  ['etape script', 'Graphiques_explicatifs.py · Tableau_de_bord.py', 'agrégats, croisements, constats calculés'],
+  ['etape out', 'Pages web ECharts', '<a class="lien" href="graphiques_explicatifs.html" target="_blank" rel="noopener">16 graphiques explicatifs ↗</a>, tableau de bord, présentation'],
+].map(([c, t, d], i) => (i ? '<div class="fleche">→</div>' : '') + `<div class="${c}"><b>${t}</b>${d}</div>`).join('');
+
+// ---------- carte du périmètre (diapositive 1)
+echarts.registerMap('montreal', D.geo);
+let carte;
+function tokens() {
+  const s = getComputedStyle(document.documentElement), v = n => s.getPropertyValue(n).trim();
+  return { surface: v('--surface'), text: v('--text'), text2: v('--text2'), neutral: v('--neutral'), s1: v('--s1'), border: v('--border'), muted: v('--muted') };
+}
+function renderCarte() {
+  const t = tokens();
+  if (carte) carte.dispose();
+  carte = echarts.init($('c-perimetre'));
+  carte.setOption({
+    textStyle: { fontFamily: "Archivo, 'Segoe UI', system-ui, sans-serif" },
+    tooltip: { backgroundColor: t.surface, borderColor: t.border, textStyle: { color: t.text, fontSize: 12 },
+      formatter: p => `<b>${p.name}</b><br>${p.data && p.data.ville ? 'Ville liée : exclue' : 'Arrondissement de la Ville de Montréal'}` },
+    legend: { show: false },
+    series: [{ type: 'map', map: 'montreal', aspectScale: 0.72, roam: false, top: 4, bottom: 4, selectedMode: false,
+      itemStyle: { areaColor: t.s1, borderColor: t.surface, borderWidth: 0.8 },
+      emphasis: { itemStyle: { areaColor: t.s1, opacity: .8 }, label: { show: false } },
+      data: D.villes_liees.map(n => ({ name: n, ville: true, itemStyle: { areaColor: t.neutral }, emphasis: { itemStyle: { areaColor: t.neutral } } })) }],
+  });
+}
+
+// ---------- navigation et mise à l'échelle
+const slides = [...document.querySelectorAll('.slide')];
+let courant = Math.min(Math.max(parseInt(location.hash.slice(1)) || 1, 1), slides.length) - 1;
+const etroit = matchMedia('(max-width: 899px)');
+$('dots').innerHTML = slides.map((_, i) => `<button class="dot" aria-label="Diapositive ${i + 1}" data-i="${i}"></button>`).join('');
+function echelle() {
+  if (etroit.matches) { slides.forEach(s => s.style.transform = ''); return; }
+  const w = document.documentElement.clientWidth, h = document.documentElement.clientHeight, s = Math.min(w / 1600, h / 900);
+  slides.forEach(sl => sl.style.transform = `translate(${(w - 1600 * s) / 2}px, ${(h - 900 * s) / 2}px) scale(${s})`);
+}
+function aller(i) {
+  courant = Math.min(Math.max(i, 0), slides.length - 1);
+  slides.forEach((s, j) => s.classList.toggle('active', j === courant));
+  document.querySelectorAll('.dot').forEach((d, j) => d.classList.toggle('on', j === courant));
+  $('count').textContent = `${courant + 1} / ${slides.length}`;
+  history.replaceState(null, '', '#' + (courant + 1));
+  if (courant === 0) requestAnimationFrame(() => carte && carte.resize());
+}
+function touche(e) {
+  if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); aller(courant + 1); }
+  else if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); aller(courant - 1); }
+  else if (e.key === 'Home') aller(0);
+  else if (e.key === 'End') aller(slides.length - 1);
+  else if (e.key === 'f' || e.key === 'F') plein();
+  else if (e.key === 't' || e.key === 'T') basculerTheme();
+}
+function plein() { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); }
+document.addEventListener('keydown', touche);
+// les touches restent actives quand le pointeur est sur le tableau de bord (iframe de même origine)
+$('tdb').addEventListener('load', () => { try { $('tdb').contentWindow.document.addEventListener('keydown', touche); } catch (e) {} themeTableau(); });
+$('prev').onclick = () => aller(courant - 1);
+$('next').onclick = () => aller(courant + 1);
+$('fs').onclick = plein;
+$('dots').onclick = e => { if (e.target.dataset.i) aller(+e.target.dataset.i); };
+function tout() { echelle(); renderCarte(); }
+let attente;
+window.addEventListener('resize', () => { clearTimeout(attente); attente = setTimeout(tout, 150); });
+etroit.addEventListener('change', tout);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', renderCarte);
+// le tableau de bord intégré (iframe) prend le thème de la présentation
+function themeTableau() {
+  try { const th = document.documentElement.dataset.theme, dd = $('tdb').contentDocument.documentElement;
+    th ? dd.setAttribute('data-theme', th) : dd.removeAttribute('data-theme'); } catch (e) {}
+}
+new MutationObserver(() => { renderCarte(); themeTableau(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+window.addEventListener('hashchange', () => { const i = parseInt(location.hash.slice(1)) - 1; if (i !== courant && i >= 0) aller(i); });
+// la barre de navigation s'efface après 2,5 s sans mouvement de souris (pour ne pas masquer la diapositive)
+let repos;
+function actif() { document.body.classList.remove('idle'); clearTimeout(repos); repos = setTimeout(() => document.body.classList.add('idle'), 2500); }
+document.addEventListener('mousemove', actif);
+$('tdb').addEventListener('load', () => { try { $('tdb').contentWindow.document.addEventListener('mousemove', actif); } catch (e) {} });
+actif();
+aller(courant);
+tout();
+
+// les graphiques sont redessinés une fois la police Archivo chargée
+if (document.fonts) document.fonts.ready.then(renderCarte);
+
+// ---------- thème clair / sombre : choix mémorisé, sinon réglage du système
+const CLE_THEME = 'collisions-mtl-theme';
+const sombreActif = () => { const t = document.documentElement.dataset.theme;
+  return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; };
+function majBoutonTheme() {
+  const b = document.getElementById('theme'); if (!b) return;
+  const s = sombreActif();
+  b.textContent = (s ? '☀' : '☾') + (b.classList.contains('icone') ? '' : (s ? ' Thème clair' : ' Thème sombre'));
+  b.title = (s ? 'Passer au thème clair' : 'Passer au thème sombre') + (b.dataset.touche ? ` (${b.dataset.touche})` : '');
+  b.setAttribute('aria-label', b.title);
+}
+function basculerTheme() {
+  const t = sombreActif() ? 'light' : 'dark';
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem(CLE_THEME, t); } catch (e) {}
+}
+document.getElementById('theme').addEventListener('click', basculerTheme);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', majBoutonTheme);
+new MutationObserver(majBoutonTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+majBoutonTheme();
+</script>
+</body>
+</html>
