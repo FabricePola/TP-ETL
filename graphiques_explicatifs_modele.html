@@ -109,7 +109,9 @@ a.lien:hover { color: var(--brand-strong); text-decoration-thickness: 2px; }
   font-variant-numeric: tabular-nums; letter-spacing: -0.005em; }
 
 header .marque { margin-bottom: 18px; }
-header h1 { font-size: 44px; line-height: 1.02; margin-bottom: 12px; }
+/* titre sur une seule ligne : le bouton de thème (icône) est à côté du logo, le titre a toute la largeur */
+header h1 { padding-right: 0; font-size: min(44px, calc((100vw - 56px) / 27.5)); line-height: 1.02; margin-bottom: 12px;
+  white-space: nowrap; text-wrap: nowrap; }  /* le texte mesure ~25,2 fois la taille de police */
 header p { font-size: 18px; }
 .kpi { border-top: 2px solid var(--rule); }
 .kpi .v { font-size: 36px; line-height: 1.05; }
@@ -121,7 +123,7 @@ section > h2 { font-size: 34px; line-height: 1.05; padding-top: 16px; border-top
 summary { font-weight: 600; }
 summary:hover { color: var(--brand); }
 @media (max-width: 900px) {
-  header h1 { font-size: 32px; }
+  header h1 { font-size: 32px; white-space: normal; text-wrap: balance; }  /* téléphone : une ligne serait illisible */
   section > h2 { font-size: 28px; }
 }
 </style>
@@ -129,8 +131,7 @@ summary:hover { color: var(--brand); }
 <body>
 <main>
 <header>
-  <button class="theme-btn" id="theme" type="button"></button>
-  <div class="marque"><svg viewBox="0 0 1024 1024" aria-hidden="true" focusable="false"><defs><linearGradient id="logo-pola" x1="279" y1="278" x2="745" y2="745" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#5B2ED8"/><stop offset=".6" stop-color="#2F6BEA"/><stop offset="1" stop-color="#1C91F0"/></linearGradient></defs><path d="M574.5 157.5A360 360 0 1 0 866.5 449.5" fill="none" style="stroke:var(--brand)" stroke-width="67" stroke-linecap="round"/><circle cx="767" cy="256" r="67" fill="#1C91F0"/><path d="M512 279L539.6 445.5L618.1 405.9L578.5 484.4L745 512L578.5 539.6L618.1 618.1L539.6 578.5L512 745L484.4 578.5L405.9 618.1L445.5 539.6L279 512L445.5 484.4L405.9 405.9L484.4 445.5Z" fill="url(#logo-pola)"/><path d="M512 512L512 279L539.6 445.5ZM512 512L618.1 405.9L578.5 484.4ZM512 512L745 512L578.5 539.6ZM512 512L618.1 618.1L539.6 578.5ZM512 512L512 745L484.4 578.5ZM512 512L405.9 618.1L445.5 539.6ZM512 512L279 512L445.5 484.4ZM512 512L405.9 405.9L484.4 445.5Z" fill="#121534" fill-opacity="0.35"/></svg><span>Pola IA</span></div>
+  <button class="theme-btn icone" id="theme" type="button"></button>
   <h1>Collisions routières à Montréal : où et dans quelles circonstances&nbsp;?</h1>
   <p>Quels lieux, quels moments et quelles conditions sont associés à davantage de collisions, et aux collisions les plus graves&nbsp;?</p>
   <div class="meta" id="meta"></div>
